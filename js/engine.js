@@ -302,8 +302,11 @@ const Engine = (() => {
         } else { src.start(vt, z.start); src.stop(Math.min(stopAt, vt + z.len / rate)); }
       }
       // darker when soft
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200 + 9000 * Math.min(1, amp); lp.Q.value = .3;
-      src.connect(lp); lp.connect(g); g.connect(out);
+      if (window.AURELIA_NOVOICE) { src.connect(g); } else { // test hook: hear the sample as recorded
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200 + 9000 * Math.min(1, amp); lp.Q.value = .3;
+        src.connect(lp); lp.connect(g);
+      }
+      g.connect(out);
     }
   }
 
