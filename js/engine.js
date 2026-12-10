@@ -264,16 +264,20 @@ const Engine = (() => {
     }
     return best;
   }
-  function sampleNote(ctx, out, setName, pitch, t, dur, amp) {
+  function sampleNote(ctx, out, setName, pitch, t, dur, amp, gainMul = 1) {
     const set = cache[setName]; if (!set) return;
     const z = pickZone(set, pitch, amp); if (!z) return;
     const norm = .16 / Math.max(.02, z.rms / z.gain * .95);
-    const lvl = Math.min(2.5, norm) * amp * MIX[setName];
+    // gainMul scales level only: a doubled set is quieter, not played softer, so it must
+    // not change the cutoff the voicing lowpass reads from amp (velocity)
+    const lvl = Math.min(2.5, norm) * amp * gainMul * MIX[setName];
     const rel = REL[setName], att = ATT[setName];
     // a section, not a soloist: strings and winds get a couple of slightly detuned,
     // slightly late desk-mates; timpani/piano/organ stay single.
     const SECTION = {violins:3, violas:3, cellos:3, basses:2, flute:2, oboe:2, clarinet:2, bassoon:2, horn:2, trumpet:2, trombone:2};
     const voices = SECTION[setName] || 1;
+    // test hook: read back what actually reached the voice, not what was passed in
+    if (window.AURELIA_LOG_NOTES) window.AURELIA_LOG_NOTES.push({set: setName, pitch, amp: +amp.toFixed(4), zonePitch: z.pitch, zoneVel: z.vel, voices});
     for (let v = 0; v < voices; v++) {
       const rate = Math.pow(2, (pitch - z.pitch) / 12) * (v ? Math.pow(2, rnd(-6, 6) / 1200) : 1);
       const vt = t + (v ? rnd(0, .022) : rnd(0, .008));
@@ -350,7 +354,7 @@ const Engine = (() => {
     const save = R; if (ev._rid != null) R = mulberry32((ev._rid + 1) * 2654435761 | 0);
     try {
       if (p.choir) return choirNote(ctx, out, ev, t, ev.dur, ev.vel * .63, singers);
-      p.sets.forEach((s, i) => sampleNote(ctx, out, s, ev.pitch + ((p.oct && p.oct[i]) || 0), t, ev.dur, ev.vel * (i ? .8 : 1)));
+      p.sets.forEach((s, i) => sampleNote(ctx, out, s, ev.pitch + ((p.oct && p.oct[i]) || 0), t, ev.dur, ev.vel, i ? .8 : 1));
     } finally { R = save; }
   }
 
