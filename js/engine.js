@@ -447,12 +447,40 @@ const Engine = (() => {
   function wav(b) {
     const n = b.length, ch = b.numberOfChannels, sr = b.sampleRate, ab = new ArrayBuffer(44 + n * ch * 2), v = new DataView(ab);
     let p = 0; const s = x => { for (const c of x) v.setUint8(p++, c.charCodeAt(0)); }, u32 = x => { v.setUint32(p, x, true); p += 4; }, u16 = x => { v.setUint16(p, x, true); p += 2; };
-    let peak = 1e-9; for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; } }
-    const k = peak > .98 ? .98 / peak : 1;
     s('RIFF'); u32(36 + n * ch * 2); s('WAVE'); s('fmt '); u32(16); u16(1); u16(ch); u32(sr); u32(sr * ch * 2); u16(ch * 2); u16(16); s('data'); u32(n * ch * 2);
     const chans = [...Array(ch)].map((_, c) => b.getChannelData(c));
-    for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const z = Math.max(-1, Math.min(1, chans[c][i] * k)); v.setInt16(p, z < 0 ? z * 32768 : z * 32767, true); p += 2; }
+    const gains = exportGains(chans, n, ch, sr);
+    for (let i = 0; i < n; i++) { const gi = gains[i]; for (let c = 0; c < ch; c++) { const z = Math.max(-1, Math.min(1, chans[c][i] * gi)); v.setInt16(p, z < 0 ? z * 32768 : z * 32767, true); p += 2; } }
     return new Blob([ab], {type: 'audio/wav'});
+  }
+  // Export level: anchor loudness to a fixed RMS, then hold the true peak at -1 dBTP
+  // with a look-ahead limiter. Peak normalisation made the delivered loudness depend
+  // on the loudest transient, so a timbre change moved the level of the whole take.
+  const EXPORT_RMS_DB = -18, EXPORT_CEIL_DB = -1, LA_S = .005, REL_S = .08;
+  function exportGains(chans, n, ch, sr) {
+    let ss = 0; for (let i = 0; i < n; i++) { let m = 0; for (let c = 0; c < ch; c++) m += chans[c][i]; m /= ch; ss += m * m; }
+    const rms = Math.sqrt(ss / Math.max(1, n));
+    let g = rms > 1e-6 ? Math.pow(10, EXPORT_RMS_DB / 20) / rms : 1;
+    const ceil = Math.pow(10, EXPORT_CEIL_DB / 20);
+    // gain each sample must not exceed to stay under the ceiling
+    const need = new Float32Array(n);
+    let worst = 0;
+    for (let i = 0; i < n; i++) { let p = 0; for (let c = 0; c < ch; c++) { const a = Math.abs(chans[c][i] * g); if (a > p) p = a; } need[i] = p > ceil ? ceil / p : 1; if (need[i] < worst) worst = need[i]; }
+    if (worst >= 1) { const out = new Float32Array(n); out.fill(g); return out; }
+    // sliding minimum over the look-ahead window (monotonic deque), then a release ramp
+    const la = Math.max(1, Math.round(LA_S * sr)), rel = Math.max(1, Math.round(REL_S * sr));
+    const win = new Float32Array(n);
+    const dq = new Int32Array(n); let head = 0, tail = 0;
+    for (let i = 0; i < n; i++) {
+      while (tail > head && need[dq[tail - 1]] >= need[i]) tail--;
+      dq[tail++] = i;
+      while (dq[head] <= i - la) head++;
+      win[i] = need[dq[head]];
+    }
+    const out = new Float32Array(n);
+    let env = 1;
+    for (let i = 0; i < n; i++) { env = Math.min(win[i], env + (1 - env) / rel); out[i] = g * env; }
+    return out;
   }
   return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, SAMPLE_SETS};
 })();
