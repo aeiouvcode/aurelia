@@ -1,13 +1,151 @@
 # Canaries
 
-> Rebuilt on 10 December 2026 from the `+` lines of that evening's patch series (18:50 onward),
-> replayed in the order the patches were made, with each patch's `-` lines applied as deletions.
-> Every entry added that evening is here in the order it was written.
+> Rebuilt on 10 December 2026 from the `+` lines of the twenty patches that evening, replayed in
+> the order they were made (15:16 through 20:55), with each patch's `-` lines applied as deletions.
+> Every entry written that evening is here, in the order it was written.
 >
-> What this file held before 15:41 that evening is NOT here and cannot be recovered: it was
-> written directly on a working copy, was never captured as a patch, and that working copy was
-> rebuilt. Nothing below is reconstructed from memory. An entry that seems to start mid-thought
-> is one that continued from the missing part.
+> What this file held before 15:16 that evening is NOT here and cannot be recovered: it was written
+> directly on a working copy, was never captured as a patch, and that working copy was rebuilt.
+> Nothing below is reconstructed from memory. An entry that seems to start mid-thought is one that
+> continued from the missing part.
+
+### Canary 2 result (measured)
+
+| band | before | after | delta | predicted | delta vs predicted |
+| --- | --- | --- | --- | --- | --- |
+| 20-1k | 11.4 / 29.3 / 32.9 / 36.3 / 35.7 | 11.3 / 29.2 / 32.8 / 36.2 / 35.6 | -0.1 each | -0.5 to 0 | on |
+| 2-3k | 22.9 | 23.7 | +0.8 | 23.4 | +0.3 |
+| 3-4k | 18.8 | 20.6 | +1.8 | 21.3 | -0.7 |
+| 4-5k | 16.0 | 18.2 | +2.2 | 19.7 | -1.5 |
+| 5-6k | 16.0 | 18.3 | +2.3 | 19.9 | -1.6 |
+| 6-8k | 17.9 | 20.3 | +2.4 | 21.9 | -1.6 |
+| 8-12k | 16.4 | 18.8 | +2.4 | 20.4 | -1.6 |
+| 12-16k | 3.3 | 6.0 | +2.7 | 7.3 | -1.3 |
+
+Raw peak 1.3630 -> 1.7648, raw RMS -17.85 -> -17.84 dBFS. Delivered (limiter
+export): peak -1.00 dBFS, RMS -17.74 dBFS, no sample above -1 dBFS, so the loudness
+anchor held through the change.
+
+**Miss 3, magnitude (same failure mode as Miss 2).** The shelf is a -4 dB highshelf at
+3.2 kHz, so removing it should hand back about 4 dB above the corner. It handed back
+2.4 dB. The prediction treated the filter as the whole story and ignored what sits
+after it: the master compressor, which the brighter top now drives harder. The body
+did not fall as far as I predicted either (-0.1 dB against -0.5 to 0), which says the
+compressor is peak-driven on the added transients rather than holding a steady gain
+reduction. Two canaries in a row where I predicted a component's nominal response and
+the surrounding chain took about half of it back.
+
+**The trade, as predicted.** The harshness band rose: 4-5 kHz +2.2 dB, 5-6 kHz +2.3 dB,
+2-4 kHz +0.8 to +1.8 dB. That is the cost of the top octave coming back, and it is a
+number, not an opinion.
+
+**What did not change.** The orchestra is still a cliff, not a slope: the master shelf
+was worth 2.4 dB of a 35.7 dB gap to the choir's top. The orchestra's missing top is
+still unexplained by any filter in the master chain.
+
+## Master compressor, characterised (measured, before canary 3)
+
+Rule taken from Miss 3: predict the chain's response, not the component's. So the
+compressor between any filter and the output gets measured before the next prediction
+rather than explained after the next miss.
+
+Method: same build, same excerpt (raw mix, 0-40 s), rendered twice, the second with the
+`AURELIA_NOCOMP` test hook skipping the compressor. Difference is the compressor's
+effect on the programme material, band by band, in dB:
+
+| band | with comp | without comp | comp effect |
+| --- | --- | --- | --- |
+| 20-60 | 11.3 | 7.8 | +3.5 |
+| 60-120 | 29.2 | 25.5 | +3.7 |
+| 120-250 | 32.8 | 29.2 | +3.7 |
+| 250-500 | 36.2 | 32.7 | +3.5 |
+| 500-1k | 35.6 | 32.4 | +3.2 |
+| 1-2k | 29.0 | 25.9 | +3.1 |
+| 2-3k | 23.7 | 21.2 | +2.5 |
+| 3-4k | 20.6 | 19.4 | +1.1 |
+| 4-5k | 18.2 | 18.8 | -0.6 |
+| 5-6k | 18.3 | 19.8 | -1.5 |
+| 6-8k | 20.3 | 22.5 | -2.1 |
+| 8-12k | 18.8 | 21.2 | -2.3 |
+| 12-16k | 6.0 | 7.5 | -1.5 |
+
+Peak 0.8824 with the compressor, 2.1543 without; the compressor is doing the peak work.
+
+**Property, not an excuse.** The compressor applies about +3.5 dB of makeup and then
+takes it back out of the top: net +3.5 dB at 20 Hz-2 kHz and -2.3 dB at 8-12 kHz. It is
+a spectral tilt of roughly 5.8 dB across the band, and it is self-limiting on high
+content, because the louder the top the more gain reduction it earns. Every future
+prediction for a filter in front of this compressor has to subtract that, and a
+high-frequency boost of X dB should be predicted at noticeably less than X dB at the
+output, with the shortfall growing as X grows.
+
+## Read before canary 3: are the samples already darkening when soft?
+
+Asked because these are sampled instruments: if the recordings already lose top at low
+velocity, the per-note lowpass is double-counting a recorded property and the right
+canary is to remove the amplitude dependence, not lift its floor.
+
+Method: orchestra-only render, 0-40 s, same build, twice - once as shipped, once with
+the `AURELIA_NOVOICE` test hook bypassing the per-note voicing lowpass so the samples are
+heard as recorded. Half-second windows sorted by level, quartiles compared. The number is
+the gap between the band and the 500 Hz-2 kHz body, and its slope against level.
+
+| | soft quartile | loud quartile | slope |
+| --- | --- | --- | --- |
+| with voicing lowpass, 8-12k gap | -61.2 dB at -35.7 dB level | -52.4 dB at -21.5 dB | +0.62 dB/dB |
+| samples alone, 8-12k gap | -42.4 dB at -31.9 dB level | -44.3 dB at -21.7 dB | -0.19 dB/dB |
+| with voicing lowpass, 4-6k gap | -40.6 | -21.2 | +1.37 dB/dB |
+| samples alone, 4-6k gap | -21.0 | -22.5 | -0.15 dB/dB |
+
+**Answer: no double count.** The samples are flat against level, and if anything a
+fraction darker when loud (-0.19 dB/dB), which is what a real recording does. The
+amplitude dependence is entirely the lowpass: 0.62 dB/dB with it, -0.19 without, so the
+filter contributes about 0.81 dB/dB of slope on the top octave. It is not duplicating a
+property the samples already carry.
+
+What the filter costs, measured as the 8-12 kHz gap against the same body band: 18.8 dB
+on the softest quartile (-61.2 against -42.4) and 8.1 dB on the loudest (-52.4 against
+-44.3). So the samples themselves sit only about 42 dB under their own body in the top
+octave, and the lowpass is what takes that to 61 dB when the orchestra plays soft.
+
+Canary 3 stands as written. The 2200 Hz floor is a modelling choice that costs the
+orchestra 19 dB of top at low dynamics, not a second copy of the recording.
+
+### Canary 3 result (measured)
+
+Orchestra stem, raw, 0-40 s, before -> after (dB):
+
+| band | before | after | delta | predicted | delta vs predicted |
+| --- | --- | --- | --- | --- | --- |
+| 20 Hz-1k | 12.1 / 28.6 / 28.0 / 33.8 / 32.9 | same | 0.0 | within 0.5 | on |
+| 1-2k | 29.1 | 29.0 | -0.1 | within 0.5 | on |
+| 2-3k | 23.6 | 23.3 | -0.3 | unchanged | on |
+| 3-4k | 19.9 | 19.4 | -0.5 | unchanged | on |
+| 4-5k | 14.2 | 13.8 | -0.4 | 16.2 (+2) | -2.4 |
+| 5-6k | 6.9 | 7.4 | +0.5 | 9.9 (+3) | -2.5 |
+| 6-8k | 1.8 | 4.8 | +3.0 | 7.8 (+6) | -3.0 |
+| 8-12k | -15.5 | -9.1 | +6.4 | -5.5 (+10) | -3.6 |
+| 12-16k | -34.0 | -26.9 | +7.1 | -25 (+9) | -1.9 |
+
+Harshness column, added because the brief rejects harsh audio: the 2-5 kHz to 500 Hz-2 kHz
+ratio went -9.0 -> -9.3 dB on the orchestra stem, i.e. 0.4 dB down. On the softest
+quartile alone the 2-5 kHz gap against the body rose 1.4 dB (-30.3 -> -28.9), and on the
+loudest quartile it fell 0.3 dB. Small in both directions: no measured harshness penalty.
+
+Softest-quartile 8-12 kHz gap against the body: -61.2 -> -55.3 dB, against a prediction of
+-48 and against -42.4 for the samples as recorded. It closed 5.9 dB and remains 12.9 dB
+darker than the instruments themselves, so it has not started adding top the recording
+never had. It also undershot the prediction by 7 dB.
+
+Delivered mix unchanged at the export anchor: peak -1.00 dBFS, RMS -17.74 dBFS.
+
+**Miss 4, magnitude, and the diagnosis is specific this time.** The prediction applied the
+measured compressor tilt to the mix (mix top barely moves, so gain reduction barely moves)
+and then forgot that the stem render passes through the same compressor. On the orchestra
+stem the added top drives gain reduction up on that signal, and the compressor takes back
+roughly half of what the filter gives: 6.4 dB delivered against 10 predicted. Same
+half-back ratio as Miss 2 and Miss 3, and this time the mechanism is named rather than
+guessed.
 
 ## Read: the recordings' own darkening, and three corrections
 
