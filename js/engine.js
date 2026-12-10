@@ -329,8 +329,10 @@ const Engine = (() => {
   function buildGraph(ctx, parts) {
     const master = ctx.createGain(); master.gain.value = 1.05;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = .02; comp.release.value = .3;
-    const tone = ctx.createBiquadFilter(); tone.type = 'highshelf'; tone.frequency.value = 3200; tone.gain.value = -4;
-    master.connect(tone); tone.connect(comp); comp.connect(ctx.destination);
+    // No master high shelf: the -4 dB highshelf at 3.2 kHz was costing the whole top
+    // octave 4 dB on a mix whose orchestra already has no energy above 8 kHz
+    // (see docs/CANARIES.md, canary 2).
+    master.connect(comp); comp.connect(ctx.destination);
     const rev = ctx.createConvolver(); rev.buffer = hallIR(ctx); if (window.AURELIA_DRY) rev.buffer = ctx.createBuffer(2, 1, ctx.sampleRate); // test hook: dry voice
     const wet = ctx.createGain(); wet.gain.value = .62; rev.connect(wet); wet.connect(master);
     const buses = {};
