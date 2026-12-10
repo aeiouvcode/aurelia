@@ -303,7 +303,7 @@ const Engine = (() => {
       }
       // darker when soft
       if (window.AURELIA_NOVOICE) { src.connect(g); } else { // test hook: hear the sample as recorded
-        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200 + 9000 * Math.min(1, amp); lp.Q.value = .3;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000 + 5200 * Math.min(1, amp); lp.Q.value = .3;
         src.connect(lp); lp.connect(g);
       }
       g.connect(out);
