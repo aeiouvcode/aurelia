@@ -247,7 +247,7 @@ const Engine = (() => {
         // reads as a metallic strike, and stopping the source mid-tail clicks
         const tA = Math.max(0, t0 - on.d * .5);
         const cg = ctx.createGain(); cg.gain.setValueAtTime(0, Math.max(0, tA - on.d * .4));
-        cg.gain.linearRampToValueAtTime(on.g * amp * (window.AURELIA_BURST || .5) * kg, tA); // test hook: burst level
+        cg.gain.linearRampToValueAtTime(on.g * amp * (window.AURELIA_BURST === undefined ? .5 : window.AURELIA_BURST) * kg, tA); // test hook: burst level, 0 means off
         cg.gain.setTargetAtTime(0, tA, on.d * .55);
         cz.connect(cf); cf.connect(cg); cg.connect(out);
         cz.start(Math.max(0, t0 - on.d), ((n.t + off - on.d + rnd(0, 1)) % 2 + 2) % 2); cz.stop(t0 + on.d * 6 + .05); // piece-time phase lock
