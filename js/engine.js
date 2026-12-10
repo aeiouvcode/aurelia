@@ -341,15 +341,18 @@ const Engine = (() => {
     // all on a steady tone). Split at 4 kHz with a 4th-order Linkwitz-Riley pair, which
     // sums flat: the low band is compressed, the top passes at unity, and the export
     // limiter still holds true peak at -1 dBTP.
-    const XO = window.AURELIA_XO || 4000, QX = Math.SQRT1_2; // test hook: try other crossovers
+    // Web Audio interprets Q in dB for lowpass/highpass, so a Butterworth stage is
+    // 20*log10(0.7071) = -3.01, not 0.7071. At 0.7071 each stage was a 1.08 linear Q with a
+    // peak at the corner, and the two branches summed to +7 dB there (measured).
+    const XO = window.AURELIA_XO || 4000, QX = 20 * Math.log10(Math.SQRT1_2); // test hook: try other crossovers
     // NOT IN USE: the split below is not magnitude flat. Measured on a steady tone with the
     // compressor bypassed (AURELIA_COMPOFF), the 8-12k gap rises +1.5 dB at a 4 kHz crossover
     // and +6.8 dB at 8 kHz against no split at all, so most of what the split appeared to
     // recover was the crossover colouring the top, not the compressor being fixed. The master
     // runs the plain full-band compressor until the split is verified flat.
-    if (true || window.AURELIA_NOCOMP) master.connect(ctx.destination);
-    else if (window.AURELIA_COMPFULL) { master.connect(comp); comp.connect(ctx.destination); } // old topology
-    else {
+    if (window.AURELIA_NOCOMP) master.connect(ctx.destination); // test hook: hear the mix with no compressor
+    else if (!window.AURELIA_SPLIT) { master.connect(comp); comp.connect(ctx.destination); } // shipped path
+    else { // measurement only, until the sum is verified flat
       const l1 = ctx.createBiquadFilter(), l2 = ctx.createBiquadFilter();
       const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter();
       for (const f of [l1, l2]) { f.type = 'lowpass'; f.frequency.value = XO; f.Q.value = QX; }
@@ -358,6 +361,9 @@ const Engine = (() => {
       if (window.AURELIA_COMPOFF) l2.connect(ctx.destination); // test hook: crossover sum without the compressor
       else { l2.connect(comp); comp.connect(ctx.destination); }
       master.connect(h1); h1.connect(h2); h2.connect(ctx.destination);
+    }
+    if (window.AURELIA_PROBE) { // test hook: white noise straight into the master, for measuring the chain flat
+      const pn = ctx.createBufferSource(); pn.buffer = noise(ctx); pn.loop = true; pn.connect(master); pn.start(0);
     }
     const rev = ctx.createConvolver(); rev.buffer = hallIR(ctx); if (window.AURELIA_DRY) rev.buffer = ctx.createBuffer(2, 1, ctx.sampleRate); // test hook: dry voice
     const wet = ctx.createGain(); wet.gain.value = .62; rev.connect(wet); wet.connect(master);
