@@ -472,6 +472,19 @@ const Engine = (() => {
     } else until(1e9);
     return off.startRendering().then(buf => ({buf, trim: Math.round(pre * sr), keep: Math.round(span * sr)}));
   }
+  // Progress is the mean of each slice's high-water mark. Slices render in parallel and
+  // report out of order, so feeding (k + f) / n straight to the caller made the readout
+  // jump backwards - 34, 83, 39, 87, 43, 91, 94, 47 in one measured export. Each slice's
+  // own fraction only rises, so their mean only rises.
+  function progressReporter(n, onProgress) {
+    const hi = new Array(n).fill(0);
+    return (k, f) => {
+      if (!(f > hi[k])) return;
+      hi[k] = f;
+      let s = 0; for (const v of hi) s += v;
+      onProgress && onProgress(s / n);
+    };
+  }
   async function render(evts, prts, end, sr, onProgress) {
     evts.forEach((e, i) => { if (e._rid == null) e._rid = i; });
     const singers = window.AURELIA_SINGERS || 12;
@@ -482,10 +495,10 @@ const Engine = (() => {
     const cores = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 2));
     let n = window.AURELIA_SLICES || Math.min(cores, Math.floor(total / Math.max(2 * pre, 25)));
     if (!(n > 1)) n = 1;
-    const jobs = [];
+    const jobs = [], report = progressReporter(n, onProgress);
     for (let k = 0; k < n; k++) {
       const q0 = Math.round(k * totalSamples / n / QUANT) * QUANT, q1 = k + 1 === n ? totalSamples : Math.round((k + 1) * totalSamples / n / QUANT) * QUANT;
-      jobs.push(renderSlice(evts, prts, q0 / sr, q1 / sr, (k ? preS : HEAD_S) / sr, sr, singers, f => onProgress && onProgress((k + f) / n)));
+      jobs.push(renderSlice(evts, prts, q0 / sr, q1 / sr, (k ? preS : HEAD_S) / sr, sr, singers, f => report(k, f)));
     }
     const segs = await Promise.all(jobs);
     const out = window.AudioBuffer ? new AudioBuffer({numberOfChannels: 2, length: totalSamples, sampleRate: sr})
@@ -498,12 +511,33 @@ const Engine = (() => {
     return out;
   }
   function wav(b) {
-    const n = b.length, ch = b.numberOfChannels, sr = b.sampleRate, ab = new ArrayBuffer(44 + n * ch * 2), v = new DataView(ab);
-    let p = 0; const s = x => { for (const c of x) v.setUint8(p++, c.charCodeAt(0)); }, u32 = x => { v.setUint32(p, x, true); p += 4; }, u16 = x => { v.setUint16(p, x, true); p += 2; };
-    s('RIFF'); u32(36 + n * ch * 2); s('WAVE'); s('fmt '); u32(16); u16(1); u16(ch); u32(sr); u32(sr * ch * 2); u16(ch * 2); u16(16); s('data'); u32(n * ch * 2);
+    const n = b.length, ch = b.numberOfChannels, sr = b.sampleRate;
     const chans = [...Array(ch)].map((_, c) => b.getChannelData(c));
     const gains = exportGains(chans, n, ch, sr);
-    for (let i = 0; i < n; i++) { const gi = gains[i]; for (let c = 0; c < ch; c++) { const z = Math.max(-1, Math.min(1, chans[c][i] * gi)); v.setInt16(p, z < 0 ? z * 32768 : z * 32767, true); p += 2; } }
+    // Quantise, then cut the file at the last non-zero sample. The hall tail decays to
+    // exact digital zero before the render window ends - measured, 1.707 s of true zero on
+    // the 3:06 export - and a file that stops where the sound stops does not show a
+    // duration longer than the piece for no audible reason. The conversion is the same
+    // ToInt16 the DataView path used, so every non-zero sample is bit-identical. The test is on
+    // the written integer, not the float: the hall decays through the sub-LSB range where the
+    // float is non-zero and the sample is 0, so a float test never trims anything.
+    const pcm = new Int16Array(n * ch);
+    let last = -1;
+    for (let i = 0; i < n; i++) {
+      const gi = gains[i];
+      for (let c = 0; c < ch; c++) {
+        const z = Math.max(-1, Math.min(1, chans[c][i] * gi));
+        const q = z < 0 ? z * 32768 : z * 32767;
+        const qi = Math.trunc(q); // ToInt16 truncates, so this is the sample that gets written
+        pcm[i * ch + c] = qi;
+        if (qi !== 0) last = i;
+      }
+    }
+    const frames = Math.max(1, last + 1), bytes = frames * ch * 2;
+    const ab = new ArrayBuffer(44 + bytes), v = new DataView(ab);
+    let p = 0; const str = x => { for (const c of x) v.setUint8(p++, c.charCodeAt(0)); }, u32 = x => { v.setUint32(p, x, true); p += 4; }, u16 = x => { v.setUint16(p, x, true); p += 2; };
+    str('RIFF'); u32(36 + bytes); str('WAVE'); str('fmt '); u32(16); u16(1); u16(ch); u32(sr); u32(sr * ch * 2); u16(ch * 2); u16(16); str('data'); u32(bytes);
+    new Int16Array(ab, 44, frames * ch).set(pcm.subarray(0, frames * ch));
     return new Blob([ab], {type: 'audio/wav'});
   }
   // Export level: anchor loudness to a fixed RMS, then hold the true peak at -1 dBTP

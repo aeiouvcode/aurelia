@@ -29,6 +29,7 @@ const ev = async (c, expr) => (await c.send('Runtime.evaluate', {expression: exp
     await c.send('Browser.setDownloadBehavior', {behavior: 'allow', downloadPath: DL, eventsEnabled: true}).catch(async () => {
       await c.send('Page.setDownloadBehavior', {behavior: 'allow', downloadPath: DL});
     });
+    await c.send('Network.enable'); await c.send('Network.setCacheDisabled', {cacheDisabled: true});
     await c.send('Page.navigate', {url: URL_});
     await sleep(5000);
     console.log('PAGE', await ev(c, `JSON.stringify({label:(document.getElementById('wav')||{}).textContent, time:(document.getElementById('time')||{}).textContent, ua:navigator.userAgent})`));
@@ -50,6 +51,7 @@ const ev = async (c, expr) => (await c.send('Runtime.evaluate', {expression: exp
     c.close(); process.exit(out ? 0 : 2);
   }
   if (MODE === 'prep') {
+    await c.send('Network.enable'); await c.send('Network.setCacheDisabled', {cacheDisabled: true});
     await c.send('Page.navigate', {url: URL_});
     await sleep(5000);
     console.log('PAGE', await ev(c, `JSON.stringify({label:(document.getElementById('wav')||{}).textContent, disabled:(document.getElementById('wav')||{}).disabled, time:(document.getElementById('time')||{}).textContent, status:(document.getElementById('status')||{}).textContent})`));
