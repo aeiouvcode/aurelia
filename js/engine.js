@@ -332,7 +332,8 @@ const Engine = (() => {
     // No master high shelf: the -4 dB highshelf at 3.2 kHz was costing the whole top
     // octave 4 dB on a mix whose orchestra already has no energy above 8 kHz
     // (see docs/CANARIES.md, canary 2).
-    master.connect(comp); comp.connect(ctx.destination);
+    if (window.AURELIA_NOCOMP) master.connect(ctx.destination); // test hook: measure what the compressor does
+    else { master.connect(comp); comp.connect(ctx.destination); }
     const rev = ctx.createConvolver(); rev.buffer = hallIR(ctx); if (window.AURELIA_DRY) rev.buffer = ctx.createBuffer(2, 1, ctx.sampleRate); // test hook: dry voice
     const wet = ctx.createGain(); wet.gain.value = .62; rev.connect(wet); wet.connect(master);
     const buses = {};
