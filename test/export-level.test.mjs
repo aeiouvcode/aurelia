@@ -28,7 +28,7 @@ function extract(name) {
   return src.slice(start, i + 1);
 }
 const consts = src.match(/const EXPORT_RMS_DB = [^;]+;/)[0];
-const factory = new Function(`${consts}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB};`);
+const factory = new Function(`${consts}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB};`);
 const {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB} = factory();
 
 const SR = 44100, SECS = 20, N = SR * SECS;
@@ -72,6 +72,32 @@ const check = (name, ok, detail) => { cases.push({name, ok, detail}); };
   const cs = chans(() => 0);
   const g = exportGains(cs, N, 2, SR);
   check('silence stays silent', peak(cs, g) === 0, 'peak 0');
+}
+
+// 4. crest sweep: delivered loudness must hold across takes whose crest factor spans the
+// range real material covers. A single-pass limiter fails this: its gain comes from the
+// pre-limiter RMS and the peak constraint then drags the whole take down (measured 5.6 dB
+// low on a real render whose raw peak was 1.7655).
+for (const target of [6, 9, 12, 14, 16]) {
+  const base = chans((i) => 0.12 * Math.sin(2 * Math.PI * 180 * i / SR) + 0.06 * Math.sin(2 * Math.PI * 1730 * i / SR));
+  let imp = 0.5;
+  for (let pass = 0; pass < 3; pass++) {
+    const cs = base.map(c => Float32Array.from(c));
+    for (let k = 0; k < SECS * 2; k++) { const i = Math.floor(k * SR / 2); cs[0][i] += imp; cs[1][i] -= imp; }
+    let ss = 0, np = 0, pk = 0;
+    for (const c of cs) for (let i = 0; i < c.length; i++) { ss += c[i] * c[i]; np++; pk = Math.max(pk, Math.abs(c[i])); }
+    const crest = db(pk / Math.sqrt(ss / np));
+    imp *= Math.pow(10, (target - crest) / 20);
+  }
+  const cs = base.map(c => Float32Array.from(c));
+  for (let k = 0; k < SECS * 2; k++) { const i = Math.floor(k * SR / 2); cs[0][i] += imp; cs[1][i] -= imp; }
+  let ss = 0, np = 0, pk = 0;
+  for (const c of cs) for (let i = 0; i < c.length; i++) { ss += c[i] * c[i]; np++; pk = Math.max(pk, Math.abs(c[i])); }
+  const crest = db(pk / Math.sqrt(ss / np));
+  const g = exportGains(cs, N, 2, SR);
+  const r = db(rms(cs, g)), p = db(peak(cs, g));
+  check(`crest ${crest.toFixed(1)} dB: delivered loudness holds`, Math.abs(r - EXPORT_RMS_DB) <= 0.5, `${r.toFixed(2)} dBFS vs ${EXPORT_RMS_DB}`);
+  check(`crest ${crest.toFixed(1)} dB: peak under the ceiling`, p <= EXPORT_CEIL_DB + 0.01, `${p.toFixed(2)} dBFS`);
 }
 
 let bad = 0;

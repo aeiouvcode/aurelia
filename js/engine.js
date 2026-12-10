@@ -490,18 +490,23 @@ const Engine = (() => {
   // Export level: anchor loudness to a fixed RMS, then hold the true peak at -1 dBTP
   // with a look-ahead limiter. Peak normalisation made the delivered loudness depend
   // on the loudest transient, so a timbre change moved the level of the whole take.
-  const EXPORT_RMS_DB = -18, EXPORT_CEIL_DB = -1, LA_S = .005, REL_S = .08;
-  function exportGains(chans, n, ch, sr) {
-    let ss = 0; for (let i = 0; i < n; i++) { let m = 0; for (let c = 0; c < ch; c++) m += chans[c][i]; m /= ch; ss += m * m; }
-    const rms = Math.sqrt(ss / Math.max(1, n));
-    let g = rms > 1e-6 ? Math.pow(10, EXPORT_RMS_DB / 20) / rms : 1;
-    const ceil = Math.pow(10, EXPORT_CEIL_DB / 20);
-    // gain each sample must not exceed to stay under the ceiling
+  const EXPORT_RMS_DB = -18, EXPORT_CEIL_DB = -1, LA_S = .005, REL_S = .08, ANCHOR_TOL_DB = .05;
+  // One gain for the whole take, solved so that the DELIVERED rms lands on the anchor and the
+  // peak stays under the ceiling. A single pass cannot do both: the gain comes from the
+  // pre-limiter rms, then the peak constraint drags the whole take down, so delivered loudness
+  // moved with the loudest transient (measured: 5.6 dB low on a take whose raw peak was 1.7655).
+  // The limiter's own response is not scale-invariant because the release ramp is on the gain,
+  // so the fix is an iteration rather than a closed form: limit, measure what came out, correct.
+  function limitFor(chans, n, ch, sr, g, ceil) {
     const need = new Float32Array(n);
-    let worst = 0;
-    for (let i = 0; i < n; i++) { let p = 0; for (let c = 0; c < ch; c++) { const a = Math.abs(chans[c][i] * g); if (a > p) p = a; } need[i] = p > ceil ? ceil / p : 1; if (need[i] < worst) worst = need[i]; }
-    if (worst >= 1) { const out = new Float32Array(n); out.fill(g); return out; }
-    // sliding minimum over the look-ahead window (monotonic deque), then a release ramp
+    let worst = 1;
+    for (let i = 0; i < n; i++) {
+      let p = 0;
+      for (let c = 0; c < ch; c++) { const a = Math.abs(chans[c][i] * g); if (a > p) p = a; }
+      need[i] = p > ceil ? ceil / p : 1;
+      if (need[i] < worst) worst = need[i];
+    }
+    if (worst >= 1) { const flat = new Float32Array(n); flat.fill(g); return flat; }
     const la = Math.max(1, Math.round(LA_S * sr)), rel = Math.max(1, Math.round(REL_S * sr));
     const win = new Float32Array(n);
     const dq = new Int32Array(n); let head = 0, tail = 0;
@@ -516,5 +521,25 @@ const Engine = (() => {
     for (let i = 0; i < n; i++) { env = Math.min(win[i], env + (1 - env) / rel); out[i] = g * env; }
     return out;
   }
+  function exportGains(chans, n, ch, sr) {
+    // loudness is the stereo power average, not the mono sum: the two differ by ~0.3 dB on
+    // real material, which is most of the anchor tolerance
+    let ss = 0; for (let c = 0; c < ch; c++) { const d = chans[c]; for (let i = 0; i < n; i++) ss += d[i] * d[i]; }
+    const rms = Math.sqrt(ss / Math.max(1, n * ch));
+    const anchor = Math.pow(10, EXPORT_RMS_DB / 20), ceil = Math.pow(10, EXPORT_CEIL_DB / 20);
+    if (rms <= 1e-6) { const out = new Float32Array(n); out.fill(1); return out; }
+    let g = anchor / rms, gains = null;
+    for (let it = 0; it < 12; it++) {
+      gains = limitFor(chans, n, ch, sr, g, ceil);
+      let ss2 = 0;
+      for (let c = 0; c < ch; c++) { const d = chans[c]; for (let i = 0; i < n; i++) { const v = d[i] * gains[i]; ss2 += v * v; } }
+      const outRms = Math.sqrt(ss2 / Math.max(1, n * ch));
+      const err = outRms > 1e-9 ? anchor / outRms : 1;
+      if (Math.abs(20 * Math.log10(err)) < ANCHOR_TOL_DB) break;
+      g *= err;
+    }
+    return gains;
+  }
+
   return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, SAMPLE_SETS};
 })();
