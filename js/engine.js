@@ -341,7 +341,7 @@ const Engine = (() => {
     // all on a steady tone). Split at 4 kHz with a 4th-order Linkwitz-Riley pair, which
     // sums flat: the low band is compressed, the top passes at unity, and the export
     // limiter still holds true peak at -1 dBTP.
-    const XO = 4000, QX = Math.SQRT1_2;
+    const XO = window.AURELIA_XO || 4000, QX = Math.SQRT1_2; // test hook: try other crossovers
     if (window.AURELIA_NOCOMP) master.connect(ctx.destination); // test hook: measure what the compressor does
     else if (window.AURELIA_COMPFULL) { master.connect(comp); comp.connect(ctx.destination); } // old topology
     else {
