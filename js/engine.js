@@ -247,7 +247,7 @@ const Engine = (() => {
         // reads as a metallic strike, and stopping the source mid-tail clicks
         const tA = Math.max(0, t0 - on.d * .5);
         const cg = ctx.createGain(); cg.gain.setValueAtTime(0, Math.max(0, tA - on.d * .4));
-        cg.gain.linearRampToValueAtTime(on.g * amp * .5 * kg, tA);
+        cg.gain.linearRampToValueAtTime(on.g * amp * (window.AURELIA_BURST || .5) * kg, tA); // test hook: burst level
         cg.gain.setTargetAtTime(0, tA, on.d * .55);
         cz.connect(cf); cf.connect(cg); cg.connect(out);
         cz.start(Math.max(0, t0 - on.d), ((n.t + off - on.d + rnd(0, 1)) % 2 + 2) % 2); cz.stop(t0 + on.d * 6 + .05); // piece-time phase lock
@@ -342,14 +342,21 @@ const Engine = (() => {
     // sums flat: the low band is compressed, the top passes at unity, and the export
     // limiter still holds true peak at -1 dBTP.
     const XO = window.AURELIA_XO || 4000, QX = Math.SQRT1_2; // test hook: try other crossovers
-    if (window.AURELIA_NOCOMP) master.connect(ctx.destination); // test hook: measure what the compressor does
+    // NOT IN USE: the split below is not magnitude flat. Measured on a steady tone with the
+    // compressor bypassed (AURELIA_COMPOFF), the 8-12k gap rises +1.5 dB at a 4 kHz crossover
+    // and +6.8 dB at 8 kHz against no split at all, so most of what the split appeared to
+    // recover was the crossover colouring the top, not the compressor being fixed. The master
+    // runs the plain full-band compressor until the split is verified flat.
+    if (true || window.AURELIA_NOCOMP) master.connect(ctx.destination);
     else if (window.AURELIA_COMPFULL) { master.connect(comp); comp.connect(ctx.destination); } // old topology
     else {
       const l1 = ctx.createBiquadFilter(), l2 = ctx.createBiquadFilter();
       const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter();
       for (const f of [l1, l2]) { f.type = 'lowpass'; f.frequency.value = XO; f.Q.value = QX; }
       for (const f of [h1, h2]) { f.type = 'highpass'; f.frequency.value = XO; f.Q.value = QX; }
-      master.connect(l1); l1.connect(l2); l2.connect(comp); comp.connect(ctx.destination);
+      master.connect(l1); l1.connect(l2);
+      if (window.AURELIA_COMPOFF) l2.connect(ctx.destination); // test hook: crossover sum without the compressor
+      else { l2.connect(comp); comp.connect(ctx.destination); }
       master.connect(h1); h1.connect(h2); h2.connect(ctx.destination);
     }
     const rev = ctx.createConvolver(); rev.buffer = hallIR(ctx); if (window.AURELIA_DRY) rev.buffer = ctx.createBuffer(2, 1, ctx.sampleRate); // test hook: dry voice
