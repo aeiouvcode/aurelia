@@ -376,8 +376,8 @@ const Engine = (() => {
     if (window.AURELIA_PROBE) { // test hook: white noise straight into the master, for measuring the chain flat
       const pn = ctx.createBufferSource(); pn.buffer = noise(ctx); pn.loop = true; pn.connect(master); pn.start(0);
     }
-    const rev = ctx.createConvolver(); rev.buffer = hallIR(ctx); if (window.AURELIA_DRY) rev.buffer = ctx.createBuffer(2, 1, ctx.sampleRate); // test hook: dry voice
-    const wet = ctx.createGain(); wet.gain.value = .62; rev.connect(wet); wet.connect(master);
+    const rev = ctx.createConvolver(); rev.buffer = hallIR(ctx, window.AURELIA_TAIL === undefined ? 5.5 : window.AURELIA_TAIL); if (window.AURELIA_DRY) rev.buffer = ctx.createBuffer(2, 1, ctx.sampleRate); // test hooks: dry voice, hall tail length
+    const wet = ctx.createGain(); wet.gain.value = window.AURELIA_WET === undefined ? .62 : window.AURELIA_WET; rev.connect(wet); wet.connect(master); // test hook: wet level
     const buses = {};
     for (const p of parts) {
       const g = ctx.createGain(); g.gain.value = p.mute ? 0 : (p.level ?? 1);
