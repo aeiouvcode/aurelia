@@ -335,8 +335,23 @@ const Engine = (() => {
     // No master high shelf: the -4 dB highshelf at 3.2 kHz was costing the whole top
     // octave 4 dB on a mix whose orchestra already has no energy above 8 kHz
     // (see docs/CANARIES.md, canary 2).
+    // The compressor's detector is full band, so high transients drive it and the
+    // reduction lands on the top while the sustained body stays put (measured: -2.3 dB
+    // at 8-12 kHz against +3.5 dB below 2 kHz on programme material, and no darkening at
+    // all on a steady tone). Split at 4 kHz with a 4th-order Linkwitz-Riley pair, which
+    // sums flat: the low band is compressed, the top passes at unity, and the export
+    // limiter still holds true peak at -1 dBTP.
+    const XO = 4000, QX = Math.SQRT1_2;
     if (window.AURELIA_NOCOMP) master.connect(ctx.destination); // test hook: measure what the compressor does
-    else { master.connect(comp); comp.connect(ctx.destination); }
+    else if (window.AURELIA_COMPFULL) { master.connect(comp); comp.connect(ctx.destination); } // old topology
+    else {
+      const l1 = ctx.createBiquadFilter(), l2 = ctx.createBiquadFilter();
+      const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter();
+      for (const f of [l1, l2]) { f.type = 'lowpass'; f.frequency.value = XO; f.Q.value = QX; }
+      for (const f of [h1, h2]) { f.type = 'highpass'; f.frequency.value = XO; f.Q.value = QX; }
+      master.connect(l1); l1.connect(l2); l2.connect(comp); comp.connect(ctx.destination);
+      master.connect(h1); h1.connect(h2); h2.connect(ctx.destination);
+    }
     const rev = ctx.createConvolver(); rev.buffer = hallIR(ctx); if (window.AURELIA_DRY) rev.buffer = ctx.createBuffer(2, 1, ctx.sampleRate); // test hook: dry voice
     const wet = ctx.createGain(); wet.gain.value = .62; rev.connect(wet); wet.connect(master);
     const buses = {};
