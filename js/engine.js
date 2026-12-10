@@ -353,19 +353,27 @@ const Engine = (() => {
   function masterOutput(ctx, master) {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = .02; comp.release.value = .3;
     const XO = window.AURELIA_XO || 4000, QX = 20 * Math.log10(Math.SQRT1_2);
-    const report = {mode: 'split', xo: XO, low: false, high: false, compOnLow: false, compOnFull: false};
-    if (window.AURELIA_NOCOMP) { master.connect(ctx.destination); report.mode = 'bypass'; } // test hook: hear the mix with no compressor
+    const report = {mode: 'split', xo: XO, low: false, high: false, compOnLow: false, compOnFull: false, presence: 0};
+    // Optional presence EQ, off by default: a measurement hook for the 1-4 kHz deficit
+    // against two real recordings of the same movement (docs/CANARIES.md).
+    let src = master;
+    if (window.AURELIA_PRESENCE) {
+      const pf = ctx.createBiquadFilter(); pf.type = 'peaking';
+      pf.frequency.value = window.AURELIA_PRESENCE_HZ || 2000; pf.Q.value = 0.7;
+      pf.gain.value = window.AURELIA_PRESENCE; master.connect(pf); src = pf; report.presence = window.AURELIA_PRESENCE;
+    }
+    if (window.AURELIA_NOCOMP) { src.connect(ctx.destination); report.mode = 'bypass'; } // test hook: hear the mix with no compressor
     else if (window.AURELIA_FULLBAND) { // the pre-split chain, one switch away, for A/B listening
-      master.connect(comp); comp.connect(ctx.destination); report.mode = 'fullband'; report.compOnFull = true;
+      src.connect(comp); comp.connect(ctx.destination); report.mode = 'fullband'; report.compOnFull = true;
     } else { // shipped path
       const l1 = ctx.createBiquadFilter(), l2 = ctx.createBiquadFilter();
       const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter();
       for (const f of [l1, l2]) { f.type = 'lowpass'; f.frequency.value = XO; f.Q.value = QX; }
       for (const f of [h1, h2]) { f.type = 'highpass'; f.frequency.value = XO; f.Q.value = QX; }
-      master.connect(l1); l1.connect(l2); report.low = true;
+      src.connect(l1); l1.connect(l2); report.low = true;
       if (window.AURELIA_COMPOFF) l2.connect(ctx.destination); // test hook: crossover sum without the compressor
       else { l2.connect(comp); comp.connect(ctx.destination); report.compOnLow = true; }
-      master.connect(h1); h1.connect(h2); h2.connect(ctx.destination); report.high = true;
+      src.connect(h1); h1.connect(h2); h2.connect(ctx.destination); report.high = true;
     }
     return {comp, report};
   }
