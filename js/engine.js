@@ -329,39 +329,50 @@ const Engine = (() => {
     }
     hallCache[key] = b; return b;
   }
-  function buildGraph(ctx, parts) {
-    const master = ctx.createGain(); master.gain.value = 1.05;
+  // ---------- master output chain ----------
+  // No master high shelf: the -4 dB highshelf at 3.2 kHz was costing the whole top octave
+  // 4 dB on a mix whose orchestra already has no energy above 8 kHz (docs/CANARIES.md,
+  // canary 2).
+  //
+  // The compressor's detector is full band, so high transients drive it and the reduction
+  // lands on the top while the sustained body stays put (measured: -2.3 dB at 8-12 kHz
+  // against +3.5 dB below 2 kHz on programme material, and no darkening at all on a steady
+  // tone). So the master is split at 4 kHz with a 4th-order Linkwitz-Riley pair: the low
+  // band is compressed, the top passes at unity, and the export limiter holds true peak at
+  // -1 dBTP. The sum is magnitude flat (test/crossover-flat.test.mjs, 0.000 dB worst case
+  // from 20 Hz to 20 kHz); on programme material it lifts 6-8 kHz by 1.9 dB and 8-12 kHz by
+  // 2.6 dB, and the raw peak rises 3.1 dB, of which 2.80 dB is the compressor no longer
+  // shaving HF transients and 0.32 dB is LR4 phase realignment.
+  //
+  // Web Audio interprets Q in dB for lowpass/highpass, so a Butterworth stage is
+  // 20*log10(0.7071) = -3.01, not 0.7071. At 0.7071 each stage was a 1.08 linear Q with a
+  // peak at the corner, and the two branches summed to +7 dB there (measured).
+  //
+  // Returns a report of what it actually built, so a test can assert the branches ran
+  // rather than that a flag was set.
+  function masterOutput(ctx, master) {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = .02; comp.release.value = .3;
-    // No master high shelf: the -4 dB highshelf at 3.2 kHz was costing the whole top
-    // octave 4 dB on a mix whose orchestra already has no energy above 8 kHz
-    // (see docs/CANARIES.md, canary 2).
-    // The compressor's detector is full band, so high transients drive it and the
-    // reduction lands on the top while the sustained body stays put (measured: -2.3 dB
-    // at 8-12 kHz against +3.5 dB below 2 kHz on programme material, and no darkening at
-    // all on a steady tone). Split at 4 kHz with a 4th-order Linkwitz-Riley pair, which
-    // sums flat: the low band is compressed, the top passes at unity, and the export
-    // limiter still holds true peak at -1 dBTP.
-    // Web Audio interprets Q in dB for lowpass/highpass, so a Butterworth stage is
-    // 20*log10(0.7071) = -3.01, not 0.7071. At 0.7071 each stage was a 1.08 linear Q with a
-    // peak at the corner, and the two branches summed to +7 dB there (measured).
-    const XO = window.AURELIA_XO || 4000, QX = 20 * Math.log10(Math.SQRT1_2); // test hook: try other crossovers
-    // NOT IN USE: the split below is not magnitude flat. Measured on a steady tone with the
-    // compressor bypassed (AURELIA_COMPOFF), the 8-12k gap rises +1.5 dB at a 4 kHz crossover
-    // and +6.8 dB at 8 kHz against no split at all, so most of what the split appeared to
-    // recover was the crossover colouring the top, not the compressor being fixed. The master
-    // runs the plain full-band compressor until the split is verified flat.
-    if (window.AURELIA_NOCOMP) master.connect(ctx.destination); // test hook: hear the mix with no compressor
-    else if (!window.AURELIA_SPLIT) { master.connect(comp); comp.connect(ctx.destination); } // shipped path
-    else { // measurement only, until the sum is verified flat
+    const XO = window.AURELIA_XO || 4000, QX = 20 * Math.log10(Math.SQRT1_2);
+    const report = {mode: 'split', xo: XO, low: false, high: false, compOnLow: false, compOnFull: false};
+    if (window.AURELIA_NOCOMP) { master.connect(ctx.destination); report.mode = 'bypass'; } // test hook: hear the mix with no compressor
+    else if (window.AURELIA_FULLBAND) { // the pre-split chain, one switch away, for A/B listening
+      master.connect(comp); comp.connect(ctx.destination); report.mode = 'fullband'; report.compOnFull = true;
+    } else { // shipped path
       const l1 = ctx.createBiquadFilter(), l2 = ctx.createBiquadFilter();
       const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter();
       for (const f of [l1, l2]) { f.type = 'lowpass'; f.frequency.value = XO; f.Q.value = QX; }
       for (const f of [h1, h2]) { f.type = 'highpass'; f.frequency.value = XO; f.Q.value = QX; }
-      master.connect(l1); l1.connect(l2);
+      master.connect(l1); l1.connect(l2); report.low = true;
       if (window.AURELIA_COMPOFF) l2.connect(ctx.destination); // test hook: crossover sum without the compressor
-      else { l2.connect(comp); comp.connect(ctx.destination); }
-      master.connect(h1); h1.connect(h2); h2.connect(ctx.destination);
+      else { l2.connect(comp); comp.connect(ctx.destination); report.compOnLow = true; }
+      master.connect(h1); h1.connect(h2); h2.connect(ctx.destination); report.high = true;
     }
+    return {comp, report};
+  }
+  function buildGraph(ctx, parts) {
+    const master = ctx.createGain(); master.gain.value = 1.05;
+    const {comp, report} = masterOutput(ctx, master); chainReport = report;
+
     if (window.AURELIA_PROBE) { // test hook: white noise straight into the master, for measuring the chain flat
       const pn = ctx.createBufferSource(); pn.buffer = noise(ctx); pn.loop = true; pn.connect(master); pn.start(0);
     }
@@ -396,7 +407,7 @@ const Engine = (() => {
   }
 
   // ---------- realtime transport ----------
-  let ctx = null, graph = null, timer = null, events = [], parts = [], idx = 0, t0 = 0, playing = false, offset = 0, endT = 0, onEnd = null;
+  let ctx = null, graph = null, timer = null, events = [], parts = [], idx = 0, t0 = 0, playing = false, offset = 0, endT = 0, onEnd = null, chainReport = null;
   function play(evts, prts, from, end) {
     stop(); evts.forEach((e, i) => { if (e._rid == null) e._rid = i; }); events = evts; parts = prts; endT = end;
     ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'playback'});
@@ -541,5 +552,5 @@ const Engine = (() => {
     return gains;
   }
 
-  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, SAMPLE_SETS};
+  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, get chainReport() { return chainReport; }, SAMPLE_SETS};
 })();
