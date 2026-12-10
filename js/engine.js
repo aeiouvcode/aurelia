@@ -338,7 +338,10 @@ const Engine = (() => {
       const g = ctx.createGain(); g.gain.value = p.mute ? 0 : (p.level ?? 1);
       const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       let head = g;
-      if (p.choir) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4300; lp.Q.value = .5; g.connect(lp); head = lp; }
+      // Voicing filter: warm the body, but keep the band the consonants live in.
+      // The choir voice writes its s/sh/f bursts at ~6.5 kHz; a 4.3 kHz corner was
+      // cutting them by ~11 dB, so the words never reached the mix.
+      if (p.choir) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000; lp.Q.value = .5; g.connect(lp); head = lp; }
       if (pan) { pan.pan.value = p.pan || 0; head.connect(pan); pan.connect(master); } else head.connect(master);
       // stage depth: front desks drier, back of the hall wetter
       const SEND = {violins:.22,violas:.24,cellos:.25,basses:.24,flute:.28,oboe:.28,clarinet:.28,bassoon:.3,horn:.34,trumpet:.3,trombone:.32,timpani:.42,organ:.5,piano:.18,choir:.42};
