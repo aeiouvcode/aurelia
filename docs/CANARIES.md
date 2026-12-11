@@ -1067,3 +1067,29 @@ was never evidence that the alignment was right, only that this passage is loudn
 that a 45 s window of it reads about the same wherever it starts. The same trap in a second form: a
 correlation quoted from a 4 s window says nothing about a sample 20 s outside it, which is how the
 transient difference stayed hidden behind a 0.999990.
+
+### One trap in two costumes: a metric that agrees is not a check unless it checks the thing you claim
+
+The two wrong mechanisms above were not two mistakes. They were one mistake made twice, and it is worth
+naming in one place rather than leaving it split across the sections that produced it.
+
+The loudness comparison read -15.0 against -15.1 on the correct window and -15.0 against -15.1 on a
+window 0.46 s early. It measured that this passage is loudness-stationary; it was quoted as evidence that
+the two files were aligned. The correlation read 0.999990 over a 4 s template and 0.891512 around the
+transient 20 s outside it. It measured that those four seconds match; it was quoted as evidence that the
+renders are the same samples throughout. Both numbers are true. Both were quoted as though they covered
+more than they did, and both sent someone down a mechanism - the anchor loop re-solving upward, the
+export's limiter taking the reduction - that a single column of measurement then killed, the drift by
+convergedMinusNaiveDb 0.000 and the reduction by the export's own ceiling sitting 1.78 dB above its peak.
+
+The rule that falls out of it: **an agreeing number is not a check until you have said what it covers,
+and the window, the template or the passage a number was taken from is part of the number.** A metric
+quoted without its span is a claim about everything that looks like its span. The cheap guard is to ask
+what the measurement would have read if the thing you are claiming were false - a loudness comparison
+would have read -15.0 against -15.1 either way, and a 4 s correlation would have read five nines with the
+transient wrong - so neither could have failed, and a check that cannot fail is not a check.
+
+Two wrong mechanisms in a row is not a bad run when each one dies to a measurement and both dead ends stay
+in the record. What makes it a bad run is the confident paragraph that outlives its own retraction, which
+is why the retractions above sit in the body next to the claims they kill and not only at the end of the
+file.
