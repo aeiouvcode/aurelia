@@ -39,7 +39,7 @@ const reporter = new Function('window', `${extract('progressReporter')}\nreturn 
 
 // ---- wav(): the file stops at the last non-zero sample ----
 const consts = src.match(/const EXPORT_RMS_DB[^;]*;/)[0];
-const wavFn = new Function('window', `${consts}\n${extract('limitFor')}\n${extract('exportGains')}\n${extract('wav')}\nreturn wav;`)({});
+const wavFn = new Function('window', `${consts}\n${extract('truePeakEnv')}\n${extract('limitFor')}\n${extract('exportGains')}\n${extract('wav')}\nreturn wav;`)({});
 {
   const sr = 44100, secs = 3, n = sr * secs, tail = Math.floor(sr * 1.2);
   // The silent region is NOT exact zero: it is sub-LSB noise, the way a hall really decays

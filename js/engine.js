@@ -554,19 +554,49 @@ const Engine = (() => {
   // go over 0 dBFS even though every sample is under -1. If -1 dBTP is the requirement, the limiter
   // needs oversampling or a lower sample ceiling. Peak normalisation made the delivered loudness depend
   // on the loudest transient, so a timbre change moved the level of the whole take.
-  const EXPORT_RMS_DB = -18, EXPORT_CEIL_DB = -1, LA_S = .005, REL_S = .08, ANCHOR_TOL_DB = .05;
+  // EXPORT_CEIL_DB carries a measured margin: the 4x cubic envelope in truePeakEnv under-reads
+  // inter-sample peaks by 0.30 dB against a true-peak meter on this material (measured: an internal
+  // -1.00 read -0.70 dBTP), so the internal ceiling sits 0.30 dB lower to land at -1.0 dBTP. The
+  // meter is the authority; if the envelope changes, re-measure the margin rather than assume it.
+  const EXPORT_RMS_DB = -18, EXPORT_CEIL_DB = -1.30, LA_S = .005, REL_S = .08, ANCHOR_TOL_DB = .05;
   // One gain for the whole take, solved so that the DELIVERED rms lands on the anchor and the
   // peak stays under the ceiling. A single pass cannot do both: the gain comes from the
   // pre-limiter rms, then the peak constraint drags the whole take down, so delivered loudness
   // moved with the loudest transient (measured: 5.6 dB low on a take whose raw peak was 1.7655).
   // The limiter's own response is not scale-invariant because the release ramp is on the gain,
   // so the fix is an iteration rather than a closed form: limit, measure what came out, correct.
-  function limitFor(chans, n, ch, sr, g, ceil) {
+  // Inter-sample peak envelope, 4x. The limiter used to look only at sample values, so a file
+  // whose every sample sat under -1 dBFS still measured +0.4 dBTP on a true-peak meter and would
+  // clip once a phone encoded it. Cubic (Catmull-Rom) interpolation between neighbours gives the
+  // sub-sample maximum; it is scale-invariant, so it is computed once per take and the anchor loop
+  // reuses it. Cubic slightly under-reads against an ideal band-limited meter, which is why the
+  // ceiling is checked on a real meter after the fact rather than trusted.
+  function truePeakEnv(chans, n, ch) {
+    const env = new Float32Array(n);
+    const at = (d, i) => { const k = i < 0 ? 0 : i >= n ? n - 1 : i; return d[k]; };
+    const cubic = (d, i, f) => {
+      const p0 = at(d, i - 1), p1 = at(d, i), p2 = at(d, i + 1), p3 = at(d, i + 2);
+      const a = -0.5 * p0 + 1.5 * p1 - 1.5 * p2 + 0.5 * p3;
+      const b = p0 - 2.5 * p1 + 2 * p2 - 0.5 * p3;
+      const c = -0.5 * p0 + 0.5 * p2;
+      return ((a * f + b) * f + c) * f + p1;
+    };
+    for (let c = 0; c < ch; c++) {
+      const d = chans[c];
+      for (let i = 0; i < n; i++) {
+        let m = Math.abs(d[i]);
+        for (let k = 1; k < 4; k++) { const v = Math.abs(cubic(d, i, k / 4)); if (v > m) m = v; }
+        for (let k = 1; k < 4; k++) { const v = Math.abs(cubic(d, i - 1, k / 4)); if (v > m) m = v; }
+        if (m > env[i]) env[i] = m;
+      }
+    }
+    return env;
+  }
+  function limitFor(tpe, n, sr, g, ceil) {
     const need = new Float32Array(n);
     let worst = 1;
     for (let i = 0; i < n; i++) {
-      let p = 0;
-      for (let c = 0; c < ch; c++) { const a = Math.abs(chans[c][i] * g); if (a > p) p = a; }
+      const p = tpe[i] * g;
       need[i] = p > ceil ? ceil / p : 1;
       if (need[i] < worst) worst = need[i];
     }
@@ -592,9 +622,11 @@ const Engine = (() => {
     const rms = Math.sqrt(ss / Math.max(1, n * ch));
     const anchor = Math.pow(10, EXPORT_RMS_DB / 20), ceil = Math.pow(10, EXPORT_CEIL_DB / 20);
     if (rms <= 1e-6) { const out = new Float32Array(n); out.fill(1); return out; }
+    // The envelope is scale-invariant, so it is computed once here rather than in every pass.
+    const tpe = truePeakEnv(chans, n, ch);
     let g = anchor / rms, gains = null;
     for (let it = 0; it < 12; it++) {
-      gains = limitFor(chans, n, ch, sr, g, ceil);
+      gains = limitFor(tpe, n, sr, g, ceil);
       let ss2 = 0;
       for (let c = 0; c < ch; c++) { const d = chans[c]; for (let i = 0; i < n; i++) { const v = d[i] * gains[i]; ss2 += v * v; } }
       const outRms = Math.sqrt(ss2 / Math.max(1, n * ch));

@@ -799,3 +799,31 @@ says it does not. The hit measurement was not wrong, it was a different populati
 **And a defect this run found by accident.** The export limiter holds the SAMPLE peak at -1 dBFS;
 every file reads above 0 dBTP on a true-peak meter (+0.4, +0.2, +0.3). The code comment claimed
 -1 dBTP. The comment now says what the limiter does. Behaviour unchanged.
+
+### True peak: the limiter now holds -1 dBTP, measured on a meter
+
+The limiter looked only at sample values, so every delivered file read above 0 dBTP on a true-peak
+meter (+0.4, +0.2, +0.3 across three configurations) while every sample sat under -1 dBFS. A phone
+encoding to AAC or MP3 clips on those inter-sample peaks, and a phone is what these files get played
+on.
+
+Fixed by giving the limiter a 4x inter-sample envelope (truePeakEnv: cubic between neighbours, max
+over the sub-samples around each sample, computed once per take because it is scale-invariant).
+Measured after, same score, shipped split:
+
+| | before | after |
+| --- | --- | --- |
+| true peak (meter) | +0.4 dBTP | -1.0 dBTP |
+| sample peak | -1.18 dBFS | -1.30 dBFS |
+| integrated | -15.1 LUFS | -15.1 LUFS |
+| LRA | 5.5 LU | 5.5 LU |
+| delivered RMS | -18.32 dBFS | -18.008 dBFS |
+| 8-12k vs 0-2k on loud bars | -27.33 dB | -27.60 dB |
+
+The cubic envelope under-reads against the meter by 0.30 dB (an internal -1.00 read -0.70 dBTP), so
+the internal ceiling sits at -1.30 dB to land at -1.0 on the meter. That margin is measured, not
+chosen; if the envelope changes, it has to be re-measured.
+
+The cost: loudness and LRA did not move at all, the anchor is still -18.00 within its 0.05 dB
+tolerance, and the top end moved 0.27 dB on the loud bars. That is a real side effect of the limiter
+engaging slightly more, not zero, and it is recorded rather than rounded away.

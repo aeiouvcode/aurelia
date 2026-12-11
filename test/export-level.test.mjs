@@ -28,7 +28,7 @@ function extract(name) {
   return src.slice(start, i + 1);
 }
 const consts = src.match(/const EXPORT_RMS_DB = [^;]+;/)[0];
-const factory = new Function(`${consts}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB};`);
+const factory = new Function(`${consts}\n${extract('truePeakEnv')}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB};`);
 const {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB} = factory();
 
 const SR = 44100, SECS = 20, N = SR * SECS;
