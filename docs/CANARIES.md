@@ -899,3 +899,27 @@ gain, -3.789 dB (render RMS -14.211 dBFS solved up to the -18 dBFS anchor), whic
 equivalent of. A peak-derived trim of -3.66 dB would have matched the export's -15.0 LUFS on this
 passage, which is a coincidence of this material - 3.66 against 3.79 - and exactly the shape of the
 constant-calibrated-on-one-take trap. The anchor is the fix; the trim is not.
+
+### The same rule at 32 kHz, and why the anchor has to be a measured table
+
+Forcing the live context to 32 kHz on the same passage, limiter in the path and reporting itself:
+
+| 32 kHz ceiling | sample peak | true peak | under-read | flat factor |
+| --- | --- | --- | --- | --- |
+| -1.871 (the export's) | -1.871064 dBFS | -1.6 dBTP | +0.271 | 0.000000 |
+| -1.271 (this path's) | -1.270857 dBFS | -1.0 dBTP | 0.000 | 0.000000 |
+
+The export needed 0.841 dB of allowance at 32 kHz and 0.320 at 44.1; the live path needs 0.271 and
+0.000. Three rates, one story: the export ceiling is a property of the export chain, and the live
+ceiling is the export ceiling minus whatever the live limiter already pulls. So the number is a
+measurement of "the ceiling for this path at this rate", not a lookup of "the safe ceiling".
+
+Loudness at 32 kHz: -11.2 LUFS at the export's ceiling, -11.1 LUFS at this path's, LRA 4.0 and 4.2.
+The limiter moves loudness by less than the measurement's own resolution, which is the point of a
+limiter and the reason the anchor is a separate piece of work.
+
+Why the anchor is a table and not a computation: the live path has no buffer to measure before it
+plays. The only path that produces one is the offline render, and rendering the whole Lacrimosa took
+110 s of wall clock for 185.6 s of audio, a ratio of 0.59, before the export's own gain solve. Deriving
+the anchor the way the export does would put two minutes in front of a tap on Play. Every table entry
+is therefore measured through the export path, with the method recorded beside it.

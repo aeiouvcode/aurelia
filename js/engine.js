@@ -446,8 +446,11 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
       // limiter, after the anchor gain, barely touches it - and the live pull flattens the peak enough to
       // remove the inter-sample overshoot the export's ceiling was compensating for. Delivered under-read
       // on this path measured 0.000 dB, so the ceiling is the delivered number: -1.000 reads -1.0 dBTP.
-      // 32 kHz is the export's measured number, not this path's; the phone path is unmeasured.
-      const ceilDb = window.AURELIA_LIM_CEIL !== undefined ? +window.AURELIA_LIM_CEIL : (sr < 40000 ? -1.871 : -1.000);
+      // The same rule one rate down: at 32 kHz the export's -1.871 delivered -1.6 dBTP here (measured
+      // under-read +0.271 dB), and -1.271 delivers -1.0 dBTP. So the live ceiling is the export ceiling
+      // minus whatever the live limiter already pulls, which is a measurement per path per rate, not a
+      // lookup of a safe number. Measured on Lacrimosa bars 19-25 at both rates.
+      const ceilDb = window.AURELIA_LIM_CEIL !== undefined ? +window.AURELIA_LIM_CEIL : (sr < 40000 ? -1.271 : -1.000);
       const trimDb = window.AURELIA_LIM_TRIM !== undefined ? +window.AURELIA_LIM_TRIM : 0;
       const node = new AudioWorkletNode(ctx, 'aurelia-limiter', {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
