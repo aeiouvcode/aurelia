@@ -774,3 +774,28 @@ shipped for was measured on programme material, so this is a different populatio
 not comparable. And the 10-90% rise time I measured came back 119.34 ms in all four configurations,
 identical to 0.01 ms, which means it was reading the sample's own envelope and not the chain; it is
 not reported as a result.
+
+### The slow detector on programme material: it does not hold, and the split stays
+
+Full piece, shipped export path, three configurations, same score and bars. Loudest 20% of the 1 s
+windows for the crest and band figures.
+
+| config | RMS | sample peak | crest (loud bars) | LRA | integrated | true peak | 8-12k vs 0-2k |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| shipped split | -18.32 | -1.18 | 11.41 dB | 5.5 LU | -15.1 LUFS | +0.4 dBTP | -27.33 dB |
+| fullband, attack 0.10 s | -18.34 | -1.02 | 11.77 dB | 5.8 LU | -15.0 LUFS | +0.2 dBTP | -29.29 dB |
+| bypass, no master chain | -18.32 | -1.03 | 12.01 dB | 10.3 LU | -14.7 LUFS | +0.3 dBTP | -28.78 dB |
+
+Read against the three tests set for it, the slow detector fails all three. It does not carry the HF
+win: on programme material it sits 1.96 dB below the shipped split and 0.51 dB below bypass, the
+opposite of what the single timpani hit suggested. It widens LRA by 0.3 LU and loosens the crest on
+the loud bars by 0.35 dB, so it gives back part of the peak control the compressor exists for. The
+split is 1.44 dB better than bypass on 8-12 kHz, so the phase network is worth 1.44 dB on programme
+material, not the 0.52 dB the hit implied.
+
+That is the population lesson again: one hit said the slow detector recovered the transient, the mix
+says it does not. The hit measurement was not wrong, it was a different population.
+
+**And a defect this run found by accident.** The export limiter holds the SAMPLE peak at -1 dBFS;
+every file reads above 0 dBTP on a true-peak meter (+0.4, +0.2, +0.3). The code comment claimed
+-1 dBTP. The comment now says what the limiter does. Behaviour unchanged.

@@ -548,8 +548,11 @@ const Engine = (() => {
     new Int16Array(ab, 44, frames * ch).set(pcm.subarray(0, frames * ch));
     return new Blob([ab], {type: 'audio/wav'});
   }
-  // Export level: anchor loudness to a fixed RMS, then hold the true peak at -1 dBTP
-  // with a look-ahead limiter. Peak normalisation made the delivered loudness depend
+  // Export level: anchor loudness to a fixed RMS, then hold the SAMPLE peak at -1 dBFS with a
+  // look-ahead limiter. Not true peak: measured with a true-peak meter the delivered files read
+  // +0.4, +0.2 and +0.3 dBTP across three configurations (docs/CANARIES.md), so inter-sample peaks
+  // go over 0 dBFS even though every sample is under -1. If -1 dBTP is the requirement, the limiter
+  // needs oversampling or a lower sample ceiling. Peak normalisation made the delivered loudness depend
   // on the loudest transient, so a timbre change moved the level of the whole take.
   const EXPORT_RMS_DB = -18, EXPORT_CEIL_DB = -1, LA_S = .005, REL_S = .08, ANCHOR_TOL_DB = .05;
   // One gain for the whole take, solved so that the DELIVERED rms lands on the anchor and the
