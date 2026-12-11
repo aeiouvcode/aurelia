@@ -972,3 +972,45 @@ not on the table: cold start Lacrimosa -3.789 dB (master gain 0.6788); switch mi
 -5.535 dB (0.5552), so nothing is carried over; an id with no row resolves to 0.0 dB and unity gain
 1.05, never a boost and never the previous score's value; and a known row after that miss returns its
 own -1.613 dB (0.872).
+
+### Two rules this lane learned the hard way
+
+**A gain is not a gain anywhere in a chain whose gain reduction depends on level.** The anchor has to
+sit where the export puts it, after the whole chain. On the master gain it went through the crossover
+and the compressor, whose reduction depends on level, and gave back about half: -3.789 dB delivered
+-1.9 LU (I -11.3 to -13.2 LUFS, RMS -14.08 to -16.09 dBFS). Post-chain, as the limiter's trim, the same
+number is a true -3.789 dB. Any stage added before the limiter will move the anchor again, so the
+anchor is applied last and measured on the delivered signal.
+
+**A size is not a hash, and a hash of the working file is not a hash of the commit.** Comparing
+index.html at 3,634 B "matched" across two commits whose content differed, because the change was v7 to
+v8, seven characters to seven. Only the blob hash separated them (d45c6249 against 73620d3c). And a
+mirror read of 44,601 B at a commit that carried 50,806 was reading the parent commit's tree. Quote
+`git cat-file -p <commit>:<path> | sha256sum`, never `sha256sum <path>`.
+
+### Where the export's time origin is, and where its limiter actually works
+
+The anchor table compares a 45 s section of the download against the same bars in the page, so the
+export's time origin had to stop being an assumption. Measured two ways:
+
+- the export's first sample over -60 dBFS is at 0.013628 s, and the piece's first note is at score 0,
+  so the origin is score time 0 within that note's 14 ms attack ramp
+- cross-correlated against the live capture of bars 19-25, the peak is at correlation 0.999997, with
+  the capture's frame 0 landing at export sample 4,785,316 = 108.5106 s. So the capture covers score
+  108.5106 to 153.620, and an earlier comparison window that started at 108.05 was 0.46 s early
+
+On the aligned window: export I -15.0 LUFS, LRA 4.3, peak -3.0 dBFS; live anchored -15.1 LUFS, LRA
+4.4, peak -1.134 dBFS. Same loudness, and the live transient sits 1.97 dB higher.
+
+That 1.97 dB is inside the passage, not somewhere else in the take, and the mechanism is the anchor
+loop: the export solves one gain for the whole take and re-solves it upward each pass because the
+limiter removes energy, so the converged gain is higher than the naive -18-minus-RMS anchor and it
+pushes the peaks into the limiter. Measured across the aligned passage, the export's total gain
+averages -3.561 dB against the live path's fixed -3.789, and at the passage's transient (25.97 s into
+the capture, the raw peak at +2.66 dBFS) the export's total gain is -5.76 dB, which is 1.97 dB of
+limiter reduction at exactly the sample where the live limiter is idle.
+
+So the two paths reach the same loudness by different means: the export trades 2 dB of peak for 0.23 dB
+of gain, the live path applies the naive anchor and never engages its limiter. Both are peak-safe. This
+is a dynamics difference, not a defect, and closing it would mean applying the export's converged gain
+rather than the naive anchor - which Engine.lastExport does not record yet.
