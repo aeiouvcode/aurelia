@@ -860,3 +860,42 @@ matched this material and nothing else.
 The asymmetry, stated because it is real and only one side can hurt: on tonal material the detector
 under-corrects if it measures the wrong signal, and on continuously peaky material the limiter's gain
 modulation does more than asked, so noise lands at -7.7 dBTP against a -1.0 target. That side is safe.
+
+## The live path had no limiter, and the export's ceiling did not transfer to it
+
+Every level measurement in this file until now was taken on the export. The live path was never
+measured against it, and it was not holding the ceiling the export holds.
+
+Lacrimosa bars 19-25 (42.00 s of bars, 271 events, 13 parts) played end to end through the page's
+own instrument path, captured by tapping `AudioNode.connect` so both destination paths - the
+compressed low band and the direct high band - sum into the capture exactly as they sum at the
+destination. Bar boundaries came from counting the measure ids the engraving itself reports, not
+from a hand-built time map.
+
+| configuration | float peak | true peak | samples at full scale | flat factor | I |
+| --- | --- | --- | --- | --- | --- |
+| live, no limiter | +2.66 dBFS | +0.3 dBTP | 6 of 3,978,660 | 10.63 / 4.44 | -11.3 LUFS |
+| live, ceiling -1.320 | -1.320 dBFS | -1.3 dBTP | 0 | 0.000000 | -11.3 LUFS |
+| live, ceiling -1.000 | -1.000 dBFS | -1.0 dBTP | 0 | 0.000000 | -11.3 LUFS |
+| export, same 42 s | - | -3.0 dBTP | 0 | - | -15.0 LUFS |
+| export, whole take | - | -1.0 dBTP | 0 | - | -15.1 LUFS |
+
+The six clipped samples were four consecutive frames 0.09 ms long, 25.98 s into the capture: one
+transient, not a spread, so a limiter problem and not an upstream one. Flat factor going from 10.63
+and 4.44 to zero on both channels is the flat top disappearing, not the peak being nudged under a
+threshold.
+
+**A ceiling is a property of the delivered signal of a path, not of a design.** The export's converged
+-1.320 delivered -1.3 dBTP on the live path. The live limiter has to pull 3.66 dB at that transient,
+where the export's limiter after its anchor gain barely touches it, and that pull flattens the peak
+enough to remove the inter-sample overshoot the export's ceiling was compensating for. Measured
+under-read on the live path is 0.000 dB against 0.320 dB on the export. So the 44.1 kHz ceiling is set
+from this path's own delivered signal, and the 32 kHz ceiling - the phone path, the one he judges on -
+is still the export's -1.871 and is unmeasured here.
+
+**The limiter does not change loudness.** -11.3 LUFS before and after, RMS -14.08 to -14.17 dBFS. The
+live path is 3.7 LU louder than the download of the same music, and that gap is the export's anchor
+gain, -3.789 dB (render RMS -14.211 dBFS solved up to the -18 dBFS anchor), which the live path has no
+equivalent of. A peak-derived trim of -3.66 dB would have matched the export's -15.0 LUFS on this
+passage, which is a coincidence of this material - 3.66 against 3.79 - and exactly the shape of the
+constant-calibrated-on-one-take trap. The anchor is the fix; the trim is not.

@@ -350,7 +350,121 @@ const Engine = (() => {
   //
   // Returns a report of what it actually built, so a test can assert the branches ran
   // rather than that a flag was set.
-  function masterOutput(ctx, master) {
+  // ---------- live master limiter ----------
+  // The export path has held true peak at -1 dBTP since the per-take ceiling landed; the live path
+  // never did, and a measured passage through the page clipped at +2.66 dBFS with 6 samples at full
+  // scale (one 0.09 ms transient, 25.98 s into a 45.11 s capture). This is the export's own limiter,
+  // ported to a worklet so both paths hold the same ceiling with the same look-ahead and the same
+  // release: the same sliding-window minimum over the same 4x cubic inter-sample envelope, LA_S =
+  // 5 ms, REL_S = 80 ms, ceiling set by the same delivered-peak calibration. The port is a delayed
+  // copy of the offline maths, not a similar-sounding one: out[n] = x[n-4] * g * env[n-4], where
+  // env is exactly the sequence exportGains' limitFor() would compute over the same samples.
+  // The worklet source is a blob URL so the change stays inside this one file.
+  const LIM_SRC = `
+class AureliaLimiter extends AudioWorkletProcessor {
+  constructor(opts) {
+    super();
+    const p = (opts && opts.processorOptions) || {};
+    this.ceil = Math.pow(10, (p.ceilDb == null ? -1.32 : p.ceilDb) / 20);
+    this.g = Math.pow(10, (p.trimDb || 0) / 20);
+    this.la = Math.max(1, Math.round(0.005 * sampleRate));
+    this.rel = Math.max(1, Math.round(0.08 * sampleRate));
+    this.D = 4;
+    this.n = 0; this.env = 1; this.minEnv = 1; this.blocks = 0;
+    this.h = [new Float32Array(8), new Float32Array(8)];
+    this.envRing = new Float32Array(8);
+    this.R = 2 * this.la + 16;
+    this.need = new Float32Array(this.R);
+    this.dq = new Int32Array(this.R);
+    this.head = 0; this.tail = 0;
+  }
+  cub(p0, p1, p2, p3, f) {
+    const a = -0.5 * p0 + 1.5 * p1 - 1.5 * p2 + 0.5 * p3;
+    const b = p0 - 2.5 * p1 + 2 * p2 - 0.5 * p3;
+    const c = -0.5 * p0 + 0.5 * p2;
+    return ((a * f + b) * f + c) * f + p1;
+  }
+  tpFrame(d, i) {
+    const i0 = i < 0 ? 0 : i;
+    const a0 = d[(i0 - 1 < 0 ? 0 : i0 - 1) & 7], a1 = d[i0 & 7], a2 = d[(i0 + 1) & 7], a3 = d[(i0 + 2) & 7];
+    let m = Math.abs(a1);
+    for (let k = 1; k < 4; k++) { const v = Math.abs(this.cub(a0, a1, a2, a3, k / 4)); if (v > m) m = v; }
+    const b0 = d[(i0 - 2 < 0 ? 0 : i0 - 2) & 7];
+    for (let k = 1; k < 4; k++) { const v = Math.abs(this.cub(b0, a0, a1, a2, k / 4)); if (v > m) m = v; }
+    return m;
+  }
+  process(inputs, outputs) {
+    const inp = inputs[0], out = outputs[0];
+    if (!inp || !inp.length || !inp[0]) return true;
+    const nch = Math.min(inp.length, out.length, 2);
+    const len = out[0].length;
+    const h = this.h, R = this.R, need = this.need, dq = this.dq;
+    for (let s = 0; s < len; s++) {
+      const n = this.n;
+      for (let c = 0; c < nch; c++) h[c][n & 7] = inp[c][s];
+      if (n >= 2) {
+        const i = n - 2;
+        let m = 0;
+        for (let c = 0; c < nch; c++) { const v = this.tpFrame(h[c], i); if (v > m) m = v; }
+        const p = m * this.g;
+        const nd = p > this.ceil ? this.ceil / p : 1;
+        need[i % R] = nd;
+        while (this.tail > this.head && need[dq[(this.tail - 1) % R] % R] >= nd) this.tail--;
+        dq[this.tail % R] = i; this.tail++;
+        while (this.head < this.tail && dq[this.head % R] <= i - this.la) this.head++;
+        const win = need[dq[this.head % R] % R];
+        this.env = Math.min(win, this.env + (1 - this.env) / this.rel);
+        this.envRing[i & 7] = this.env;
+        if (this.env < this.minEnv) this.minEnv = this.env;
+      }
+      if (n >= this.D) {
+        const k = n - this.D;
+        const gain = this.g * this.envRing[k & 7];
+        for (let c = 0; c < nch; c++) out[c][s] = h[c][k & 7] * gain;
+      } else {
+        for (let c = 0; c < nch; c++) out[c][s] = 0;
+      }
+      this.n++;
+    }
+    this.blocks++;
+    if ((this.blocks & 255) === 0) this.port.postMessage({minEnvDb: +(20 * Math.log10(Math.max(this.minEnv, 1e-6))).toFixed(2), frames: this.n});
+    return true;
+  }
+}
+registerProcessor('aurelia-limiter', AureliaLimiter);
+`;
+  let limURL = null, limFailed = false, limNode = null, limState = null, limStats = null;
+  async function limiterFor(ctx) {
+    if (window.AURELIA_NOLIM || limFailed) return ctx.destination;
+    try {
+      if (!limURL) limURL = URL.createObjectURL(new Blob([LIM_SRC], {type: 'application/javascript'}));
+      await ctx.audioWorklet.addModule(limURL);
+      const sr = ctx.sampleRate;
+      // The ceiling is measured on the DELIVERED signal of this path, not borrowed from the export.
+      // Measured on Lacrimosa bars 19-25 at 44.1 kHz: the export's converged ceiling (-1.320) delivers
+      // -1.3 dBTP here, because the live limiter has to pull 3.66 dB at the transient while the export's
+      // limiter, after the anchor gain, barely touches it - and the live pull flattens the peak enough to
+      // remove the inter-sample overshoot the export's ceiling was compensating for. Delivered under-read
+      // on this path measured 0.000 dB, so the ceiling is the delivered number: -1.000 reads -1.0 dBTP.
+      // 32 kHz is the export's measured number, not this path's; the phone path is unmeasured.
+      const ceilDb = window.AURELIA_LIM_CEIL !== undefined ? +window.AURELIA_LIM_CEIL : (sr < 40000 ? -1.871 : -1.000);
+      const trimDb = window.AURELIA_LIM_TRIM !== undefined ? +window.AURELIA_LIM_TRIM : 0;
+      const node = new AudioWorkletNode(ctx, 'aurelia-limiter', {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers',
+        processorOptions: {ceilDb, trimDb},
+      });
+      node.port.onmessage = (e) => { limStats = e.data; };
+      node.connect(ctx.destination);
+      limNode = node; limState = {ok: true, ceilDb, trimDb, sr};
+      return node;
+    } catch (e) {
+      limFailed = true; limState = {ok: false, err: String(e)};
+      return ctx.destination;
+    }
+  }
+  function masterOutput(ctx, master, out) {
+    if (!out) out = ctx.destination;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5;
     // attack/release are hookable so the detector's speed can be measured against the split as a
     // way of leaving HF transients alone; the shipped values are the defaults.
@@ -370,24 +484,25 @@ const Engine = (() => {
       pf.frequency.value = window.AURELIA_PRESENCE_HZ || 2000; pf.Q.value = 0.7;
       pf.gain.value = window.AURELIA_PRESENCE; master.connect(pf); src = pf; report.presence = window.AURELIA_PRESENCE;
     }
-    if (window.AURELIA_NOCOMP) { src.connect(ctx.destination); report.mode = 'bypass'; } // test hook: hear the mix with no compressor
+    if (window.AURELIA_NOCOMP) { src.connect(out); report.mode = 'bypass'; } // test hook: hear the mix with no compressor
     else if (window.AURELIA_FULLBAND) { // the pre-split chain, one switch away, for A/B listening
-      src.connect(comp); comp.connect(ctx.destination); report.mode = 'fullband'; report.compOnFull = true;
+      src.connect(comp); comp.connect(out); report.mode = 'fullband'; report.compOnFull = true;
     } else { // shipped path
       const l1 = ctx.createBiquadFilter(), l2 = ctx.createBiquadFilter();
       const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter();
       for (const f of [l1, l2]) { f.type = 'lowpass'; f.frequency.value = XO; f.Q.value = QX; }
       for (const f of [h1, h2]) { f.type = 'highpass'; f.frequency.value = XO; f.Q.value = QX; }
       src.connect(l1); l1.connect(l2); report.low = true;
-      if (window.AURELIA_COMPOFF) l2.connect(ctx.destination); // test hook: crossover sum without the compressor
-      else { l2.connect(comp); comp.connect(ctx.destination); report.compOnLow = true; }
-      src.connect(h1); h1.connect(h2); h2.connect(ctx.destination); report.high = true;
+      if (window.AURELIA_COMPOFF) l2.connect(out); // test hook: crossover sum without the compressor
+      else { l2.connect(comp); comp.connect(out); report.compOnLow = true; }
+      src.connect(h1); h1.connect(h2); h2.connect(out); report.high = true;
     }
     return {comp, report};
   }
-  function buildGraph(ctx, parts) {
+  function buildGraph(ctx, parts, out) {
     const master = ctx.createGain(); master.gain.value = 1.05;
-    const {comp, report} = masterOutput(ctx, master); chainReport = report;
+    const {comp, report} = masterOutput(ctx, master, out); chainReport = report;
+    report.limiter = limState;
 
     if (window.AURELIA_PROBE) { // test hook: white noise straight into the master, for measuring the chain flat
       const pn = ctx.createBufferSource(); pn.buffer = noise(ctx); pn.loop = true; pn.connect(master); pn.start(0);
@@ -424,14 +539,18 @@ const Engine = (() => {
 
   // ---------- realtime transport ----------
   let ctx = null, graph = null, timer = null, events = [], parts = [], idx = 0, t0 = 0, playing = false, offset = 0, endT = 0, onEnd = null, chainReport = null;
-  function play(evts, prts, from, end) {
+  async function play(evts, prts, from, end) {
     stop(); evts.forEach((e, i) => { if (e._rid == null) e._rid = i; }); events = evts; parts = prts; endT = end;
     ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'playback'});
-    graph = buildGraph(ctx, parts);
+    // resume inside the gesture, then load the limiter module before the graph is built so the very
+    // first sample of playback goes through it
+    const resuming = ctx.resume();
+    const out = await limiterFor(ctx);
+    graph = buildGraph(ctx, parts, out);
     offset = from; t0 = ctx.currentTime + .15 - from;
     idx = events.findIndex(e => e.t >= from - .01); if (idx < 0) idx = events.length;
     playing = true; pump(); timer = setInterval(pump, 90);
-    return ctx.resume();
+    return resuming;
   }
   function pump() {
     if (!playing) return;
@@ -713,5 +832,5 @@ const Engine = (() => {
     return gains;
   }
 
-  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, get chainReport() { return chainReport; }, get lastExport() { return lastExport; }, SAMPLE_SETS};
+  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, get chainReport() { return chainReport; }, get lastExport() { return lastExport; }, get limiter() { return limState; }, get limiterStats() { return limStats; }, SAMPLE_SETS};
 })();
