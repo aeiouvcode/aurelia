@@ -1116,3 +1116,36 @@ per sixteenth for 32nds, with runs broken by rests, gaps and beat boundaries. Ex
 
 And the audio must not move. Beams are notation, so every score's export should stay bit-identical
 before and after; if the WAV changes, the change reached the playback path and is wrong.
+
+### Measured, and two of the four predictions were wrong
+
+Measured on the same surface as the prediction - the engraving the page draws at `?score=<id>` in the
+default view, counting classed elements in the SVG - before and after `tools/beam.mjs` wrote the beams:
+
+| score | beams before | flags before | beams after | flags after | beam elements written |
+| --- | --- | --- | --- | --- | --- |
+| lacrimosa | 0 | 393 | 143 | 75 | 369 |
+| prelude-c | 0 | 478 | 136 | 0 | 890 |
+| ode-to-joy | 0 | 28 | 8 | 12 | 16 |
+| swan-lake | 0 | 282 | 42 | 6 | 788 |
+
+Every score beams now. The Prelude in C - 544 sixteenths in the encoding - went from 478 flags and no
+beam to no flags at all and 136 beam strokes, which is what a Bach prelude looks like.
+
+Two of the four predictions were wrong, and the table above is corrected against measurement rather
+than against the numbers that were in it. (a) The flags-before column first read 0 for ode and
+swan-lake because those were never measured, and 508 for lacrimosa because that count came from the
+full-score view while every other number here is the default view: the same score draws 393 flags in
+the vocal view and 508 in the full one, so the view is part of the number. (b) The beam prediction
+conflated two quantities. 369 beam elements are written into the Lacrimosa encoding and Verovio draws
+143 beam strokes from them, because a stroke covers a group rather than a note; predicting "250-330
+beams" and then counting strokes would have read as a miss even if the group count had been exactly
+right. Swan Lake missed for a third reason: 256 32nds in 4/4 need three beam levels and four groups a
+bar, which is 788 elements, not the 4-12 I predicted from a glance at the type census.
+
+Two things the change did not do. It did not touch the audio: the event list the render consumes is
+identical (17,890 events, same hash) and the two export WAVs differ in 0.032% of samples by exactly one
+LSB - the same difference two exports of an unmodified build show, because the export is not
+bit-reproducible. That is its own small finding: FEATURE-MAP called the export deterministic, and it is
+deterministic to the ear and not to the byte. And it did not alter a single note: stripping the beam
+elements back out of all four files reproduces the committed versions exactly, and all seven tests pass.

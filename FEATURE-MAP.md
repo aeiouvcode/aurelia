@@ -56,7 +56,8 @@ https://aeiouvcode.github.io/aurelia
 ### WAV export
 - "Download WAV" (`#wav`): renders the whole piece offline (parallel slices,
   44.1 kHz stereo 16-bit, peak-normalized to 0.98), then reveals the `#saved`
-  download link. Deterministic: the same score exports the same take.
+  download link. Deterministic to the ear: the same score exports the same take, sample-for-sample within one LSB on
+  0.03% of samples - it is not bit-reproducible, and two exports of an unchanged build differ by that much.
 
 ## Diagnostics for bug reports
 
@@ -92,7 +93,10 @@ https://aeiouvcode.github.io/aurelia
   event extraction (notes, dynamics, lyrics), highlight/transport.
 - `js/engine.js` - audio: sample player, synthesized choir, hall, mixer
   graph, realtime transport, offline WAV render.
-- `scores/` - built-in written scores (MusicXML, hand-written for Aurelia).
+- `scores/` - built-in written scores (MusicXML, hand-written for Aurelia). Beams are written into the
+  encoding by `tools/beam.mjs` (run with `--write`), because Verovio beams only what the encoding says
+  and an unbeamed score draws a flag on every eighth and sixteenth.
 - `samples/` - CC0 instrument sample sets (VSCO-2 CE, VCSL).
 - `lib/` - Verovio wasm engraving toolkit.
+- `tools/` - dev harnesses (browser capture, probes) and `beam.mjs`, which writes the scores' beams.
 - `NOTICE.txt` - sample credits. `docs/` - design notes.

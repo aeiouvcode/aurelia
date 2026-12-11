@@ -127,15 +127,15 @@
 </measure>
 <measure number="26">
 <note id="n35"><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n36"><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n37"><pitch><step>G</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n36"><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n37"><pitch><step>G</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n38"><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n39"><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
 <measure number="27">
 <note id="n40"><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n41"><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n42"><pitch><step>G</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n41"><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n42"><pitch><step>G</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n43"><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n44"><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
@@ -277,15 +277,15 @@
 </measure>
 <measure number="26">
 <note id="n97"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n98"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n99"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n98"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n99"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n100"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n101"><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
 <measure number="27">
 <note id="n102"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n103"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n104"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n103"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n104"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n105"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n106"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
@@ -993,15 +993,15 @@
 </measure>
 <measure number="10">
 <note id="n303"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n304"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n305"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n304"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n305"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n306"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n307"><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
 <measure number="11">
 <note id="n308"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n309"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n310"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n309"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n310"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n311"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n312"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
@@ -1088,15 +1088,15 @@
 </measure>
 <measure number="26">
 <note id="n365"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n366"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n367"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n366"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n367"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n368"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n369"><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
 <measure number="27">
 <note id="n370"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
-<note id="n371"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
-<note id="n372"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+<note id="n371"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>
+<note id="n372"><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>
 <note id="n373"><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 <note id="n374"><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
 </measure>
