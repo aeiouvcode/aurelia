@@ -1149,3 +1149,19 @@ LSB - the same difference two exports of an unmodified build show, because the e
 bit-reproducible. That is its own small finding: FEATURE-MAP called the export deterministic, and it is
 deterministic to the ear and not to the byte. And it did not alter a single note: stripping the beam
 elements back out of all four files reproduces the committed versions exactly, and all seven tests pass.
+
+### The muted token was 4.09:1, and the check that found it had to be proved able to fail
+
+Secondary text on this page - the composer line, the "Page follows the music" label, the credits
+paragraph - is `--muted` on `--paper`, and it measured 4.09:1, under the 4.5 floor for body text. The
+instrument reads the *rendered* element: computed colour, and the effective background found by walking
+up the tree and blending any translucent layers, with a background-image anywhere between the text and
+the root reported as unmeasured rather than guessed at. Run against the page before the fix it printed
+4.09 on three elements and 4.44 on the view-toggle button, which is the same number the fleet sweep
+reported - so the check fires, and the pass afterwards means something.
+
+The fix is one token, darkened by the smallest step that clears 4.6 while keeping its hue and
+saturation: `#7b7266` to `#726a5f`, lightness 44.1% to 41.1% at the same 34.3 degrees and 9.3%. After:
+4.61 on the paper, 5.00 for the view-toggle button, and every other pair on the page unchanged - the
+ink at 14.32, the wine at 8.53. A colour imported from another product would have passed the number and
+broken the art direction, which is why the hue was held and only lightness moved.
