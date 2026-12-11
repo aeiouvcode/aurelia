@@ -351,7 +351,11 @@ const Engine = (() => {
   // Returns a report of what it actually built, so a test can assert the branches ran
   // rather than that a flag was set.
   function masterOutput(ctx, master) {
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = .02; comp.release.value = .3;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5;
+    // attack/release are hookable so the detector's speed can be measured against the split as a
+    // way of leaving HF transients alone; the shipped values are the defaults.
+    comp.attack.value = window.AURELIA_ATTACK === undefined ? .02 : +window.AURELIA_ATTACK;
+    comp.release.value = window.AURELIA_RELEASE === undefined ? .3 : +window.AURELIA_RELEASE;
     const XO = window.AURELIA_XO || 4000;
     // Butterworth stage: Web Audio reads Q in dB, so -3.0103 dB is Q = 0.7071 linear. The hook
     // exists so the mistake (Q written as a linear 0.7071) can be rendered and measured as a

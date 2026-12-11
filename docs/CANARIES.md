@@ -752,3 +752,25 @@ So the split is flat in magnitude and not transparent in phase: LR4 low plus hig
 which is why the two files are equally loud, spectrally identical, and nearly uncorrelated. The
 probe is byte-for-byte reproducible across runs, so the 0.00 dB is an exact result rather than a
 noise-limited one, and the control's 4.99 dB is the same test failing on the mistake it exists for.
+
+### One timpani hit through four master configurations
+
+Single hit, pitch 45, velocity 1, rendered in the browser at 44.1 kHz and read back from the file
+(tools/hitprobe.js). Peak, and 8-12 kHz energy in the first 100 ms relative to 20 Hz - 2 kHz.
+
+| config | peak dBFS | 8-12k minus 0-2k | vs bypass |
+| --- | --- | --- | --- |
+| bypass (no master chain) | -1.37 | -59.04 dB | reference |
+| fullband compressor | -1.39 | -60.95 dB | -1.91 dB |
+| fullband, attack .10 s | -1.39 | -58.66 dB | +0.38 dB |
+| shipped split | -1.39 | -60.43 dB | -1.39 dB |
+
+On this hit the full-band compressor costs 1.91 dB of 8-12 kHz, the shipped split buys back 0.52 dB
+of that, and a slower detector buys back all of it and a little more without any phase network. Peak
+moves by 0.02 dB across all four.
+
+Two limits on that, stated rather than buried. It is one hit, and the 2.80 dB figure the split was
+shipped for was measured on programme material, so this is a different population and the two are
+not comparable. And the 10-90% rise time I measured came back 119.34 ms in all four configurations,
+identical to 0.01 ms, which means it was reading the sample's own envelope and not the chain; it is
+not reported as a result.
