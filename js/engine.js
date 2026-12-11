@@ -352,7 +352,11 @@ const Engine = (() => {
   // rather than that a flag was set.
   function masterOutput(ctx, master) {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = .02; comp.release.value = .3;
-    const XO = window.AURELIA_XO || 4000, QX = 20 * Math.log10(Math.SQRT1_2);
+    const XO = window.AURELIA_XO || 4000;
+    // Butterworth stage: Web Audio reads Q in dB, so -3.0103 dB is Q = 0.7071 linear. The hook
+    // exists so the mistake (Q written as a linear 0.7071) can be rendered and measured as a
+    // control; the shipped default is the dB value.
+    const QX = window.AURELIA_QX === undefined ? 20 * Math.log10(Math.SQRT1_2) : +window.AURELIA_QX;
     const report = {mode: 'split', xo: XO, low: false, high: false, compOnLow: false, compOnFull: false, presence: 0};
     // Optional presence EQ, off by default: a measurement hook for the 1-4 kHz deficit
     // against two real recordings of the same movement (docs/CANARIES.md).

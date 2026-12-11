@@ -732,3 +732,23 @@ synthesis - voices, filters, hall - ran at 32 kHz rather than 44.1. Measured ene
 take: 12-15 kHz sits 1.3 dB below the 0-4 kHz band, 15-16 kHz at -15.2 dB. Nothing above 16 kHz is
 in the phone file at all. Whether that is the right trade (memory and render time on a phone against
 bandwidth) is a decision, not a measurement.
+
+### The crossover, measured from rendered files rather than from a biquad model
+
+White noise through the real master chain in a real browser, read back out of the rendered WAV
+(tools/probe.js). Three renders of the same 6 s: the shipped split with the compressor bypassed,
+a bypass with no master chain at all as the reference, and a control with Q written as a linear
+0.7071 instead of the -3.0103 dB that makes a Butterworth stage.
+
+| | |
+| --- | --- |
+| split vs bypass, third octave 113 Hz - 14.5 kHz | 0.00 dB in every band |
+| split vs bypass, per bin 100 Hz - 16 kHz | mean +0.000076 dB, worst single bin 0.120 dB |
+| control vs bypass, third octave | +4.65 dB at 3.6 kHz, -2.44 dB at 113 Hz |
+| control vs bypass, worst bin | +4.99 dB at 3974 Hz |
+| split vs bypass, waveform | correlation 0.45, difference at -17.6 dB |
+
+So the split is flat in magnitude and not transparent in phase: LR4 low plus high is an allpass,
+which is why the two files are equally loud, spectrally identical, and nearly uncorrelated. The
+probe is byte-for-byte reproducible across runs, so the 0.00 dB is an exact result rather than a
+noise-limited one, and the control's 4.99 dB is the same test failing on the mistake it exists for.

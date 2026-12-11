@@ -20,7 +20,7 @@ import fs from 'node:fs';
 
 const src = fs.readFileSync(new URL('../js/engine.js', import.meta.url), 'utf8');
 const xo = +src.match(/const XO = window\.AURELIA_XO \|\| (\d+)/)[1];
-const qx = eval(src.match(/const XO = window\.AURELIA_XO \|\| \d+, QX = ([^;]+);/)[1]); // the shipped dB value
+const qx = eval(src.match(/const QX = window\.AURELIA_QX === undefined \? (.+?) : \+window\.AURELIA_QX;/)[1]); // the shipped dB default
 
 // Web Audio biquad (RBJ cookbook). For lowpass/highpass the Q parameter is in dB: Q = 10^(dB/20).
 function biquad(type, f0, qDb, sr = 48000) {
