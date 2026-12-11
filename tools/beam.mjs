@@ -67,7 +67,8 @@ function processScore(text) {
         continue;
       }
       const durM = tok.match(/<duration>(\d+)<\/duration>/), typeM = tok.match(/<type>([a-z0-9]+)<\/type>/);
-      const e = {tok, index: t.index, dur: durM ? +durM[1] : 0, type: typeM ? typeM[1] : null,
+      const tokClean = tok.replace(/<beam[^>]*>[a-z]*<\/beam>/g, '');
+      const e = {tok: tokClean, raw: tok, index: t.index, dur: durM ? +durM[1] : 0, type: typeM ? typeM[1] : null,
                  rest: /<rest\b/.test(tok), chord: /<chord\b/.test(tok), pos};
       if (e.chord && lastEvent) e.pos = lastEvent.pos;
       if (!e.chord) pos += e.dur;
@@ -81,12 +82,13 @@ function processScore(text) {
       const add = beamText(e.beams || {});
       if (!add) continue;
       added += (add.match(/<beam /g) || []).length;
+      // any beams already in the note are replaced, so a second run of this tool is a no-op
       let at = e.tok.search(/<notations\b|<lyric\b|<\/note>/);
       if (at < 0) at = e.tok.length;
       const newTok = e.tok.slice(0, at) + add + e.tok.slice(at);
       const start = e.index + shift;
-      outMeasure = outMeasure.slice(0, start) + newTok + outMeasure.slice(start + e.tok.length);
-      shift += newTok.length - e.tok.length;
+      outMeasure = outMeasure.slice(0, start) + newTok + outMeasure.slice(start + e.raw.length);
+      shift += newTok.length - e.raw.length;
     }
     return outMeasure;
   });
