@@ -962,10 +962,11 @@ reported 0.00 dB of maximum gain reduction, so on this passage it is idle and th
 level, which is the shape the export has too.
 
 One difference left open rather than explained away: at the same loudness the export's 42 s section
-peaks at -3.0 dBTP against the live path's -1.1, because the export's limiter is modulating gain
-continuously from the take's loudest region while the live limiter is idle here. Both are peak-safe.
-The export's time alignment against score time is assumed from the pre-roll trim, not independently
-verified, so treat the 1.9 dB as a difference to explain rather than a defect.
+peaks at -3.0 dBFS against the live path's -1.134. Both are peak-safe. The first explanation offered
+for it - that the export's limiter is modulating gain continuously from the take's loudest region
+while the live one is idle here - was refuted by measurement, and so was the second; the section at
+the end of this file says what killed each. The export's time alignment against score time is no
+longer an assumption either: it is measured there.
 
 The table is keyed by score id and read at play time. Asserted on the graph that was actually built,
 not on the table: cold start Lacrimosa -3.789 dB (master gain 0.6788); switch mid-session to Swan Lake
@@ -988,7 +989,7 @@ v8, seven characters to seven. Only the blob hash separated them (d45c6249 again
 mirror read of 44,601 B at a commit that carried 50,806 was reading the parent commit's tree. Quote
 `git cat-file -p <commit>:<path> | sha256sum`, never `sha256sum <path>`.
 
-### Where the export's time origin is, and where its limiter actually works
+### Where the export's time origin is, and how far that measurement reaches
 
 The anchor table compares a 45 s section of the download against the same bars in the page, so the
 export's time origin had to stop being an assumption. Measured two ways:
@@ -999,21 +1000,20 @@ export's time origin had to stop being an assumption. Measured two ways:
   the capture's frame 0 landing at export sample 4,785,316 = 108.5106 s. So the capture covers score
   108.5106 to 153.620, and an earlier comparison window that started at 108.05 was 0.46 s early
 
+That 0.999997 is a property of the 4 s template, not of the passage. On a window around the passage's
+transient the same comparison reads 0.887, so the offset is pinned to the sample and sample-for-sample
+identity across the passage is not claimed. Quote the offset; do not quote an identity.
+
 On the aligned window: export I -15.0 LUFS, LRA 4.3, peak -3.0 dBFS; live anchored -15.1 LUFS, LRA
 4.4, peak -1.134 dBFS. Same loudness, and the live transient sits 1.97 dB higher.
 
-That 1.97 dB is inside the passage, not somewhere else in the take, and the mechanism is the anchor
-loop: the export solves one gain for the whole take and re-solves it upward each pass because the
-limiter removes energy, so the converged gain is higher than the naive -18-minus-RMS anchor and it
-pushes the peaks into the limiter. Measured across the aligned passage, the export's total gain
-averages -3.561 dB against the live path's fixed -3.789, and at the passage's transient (25.97 s into
-the capture, the raw peak at +2.66 dBFS) the export's total gain is -5.76 dB, which is 1.97 dB of
-limiter reduction at exactly the sample where the live limiter is idle.
-
-So the two paths reach the same loudness by different means: the export trades 2 dB of peak for 0.23 dB
-of gain, the live path applies the naive anchor and never engages its limiter. Both are peak-safe. This
-is a dynamics difference, not a defect, and closing it would mean applying the export's converged gain
-rather than the naive anchor - which Engine.lastExport does not record yet.
+What is established about that 1.97 dB is narrower than what was first written here. It is inside the
+passage, at its loudest sample, and both paths are peak-safe. Two mechanisms were offered for it and
+both are wrong, each killed by a measurement recorded at the end of this file: the anchor loop does not
+drift upward (the converged gain equals the naive anchor on Lacrimosa, gap 0.000), and the export's
+limiter is not taking the reduction either (its passage peak sits 1.78 dB below its own ceiling). The
+mechanism paragraph that used to sit here was the first of those two, and it was refuted within the
+hour by the field it predicted.
 
 ### The peak difference, two wrong explanations, and a loudness comparison that is not a check
 
@@ -1029,6 +1029,9 @@ Two explanations for it were offered and both were wrong, each killed by a measu
 2. *The export's limiter takes 1.97 dB off that transient.* Killed by the ceiling: the export's peak in
    the passage is -3.097 dBFS, which is 1.78 dB BELOW its own converged ceiling of -1.320, so its
    limiter is idle there too, exactly as the live one is.
+
+There was never 1.97 dB of reduction to explain. That number was the arithmetic consequence of
+comparing a live peak against a different waveform's peak.
 
 What is left is a difference between the two renders, not between the two limiters. The offline render's
 transient peaks at +0.692 dBFS (export peak -3.097 plus the -3.789 gain) against the real-time capture's
