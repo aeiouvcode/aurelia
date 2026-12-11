@@ -1093,3 +1093,26 @@ Two wrong mechanisms in a row is not a bad run when each one dies to a measureme
 in the record. What makes it a bad run is the confident paragraph that outlives its own retraction, which
 is why the retractions above sit in the body next to the claims they kill and not only at the end of the
 file.
+
+### The engraved score beams nothing, and that is a notation defect rather than a taste
+
+Every bundled score is hand-written MusicXML, and none of the four carries a single beam element:
+0 beams in lacrimosa (969 eighths), ode-to-joy (28 eighths), prelude-c (544 sixteenths), swan-lake
+(256 32nds). Verovio beams only what the encoding tells it to, so the engraving draws 508 flags in the
+Lacrimosa and 544 in the Prelude and not one beam anywhere. A musician reading that sees every eighth
+and sixteenth flagged on its own, which no printed score of this music does, and the Prelude in C - a
+piece that is nothing but running sixteenths - is the worst case of it.
+
+Prediction, committed before the fix. Beam each score by its own meter: groups of three eighths in
+12/8, one quarter-note beat in simple meter, a second beam level per eighth for sixteenths and a third
+per sixteenth for 32nds, with runs broken by rests, gaps and beat boundaries. Expected engraving after:
+
+| score | beams before | flags before | beams predicted | flags predicted |
+| --- | --- | --- | --- | --- |
+| lacrimosa | 0 | 508 | 250-330 | under 40 |
+| prelude-c | 0 | 544 | 700-900 | under 40 |
+| ode-to-joy | 0 | 0 | 8-16 | under 6 |
+| swan-lake | 0 | 0 | 4-12 | under 6 |
+
+And the audio must not move. Beams are notation, so every score's export should stay bit-identical
+before and after; if the WAV changes, the change reached the playback path and is wrong.
