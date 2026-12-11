@@ -1015,33 +1015,52 @@ of gain, the live path applies the naive anchor and never engages its limiter. B
 is a dynamics difference, not a defect, and closing it would mean applying the export's converged gain
 rather than the naive anchor - which Engine.lastExport does not record yet.
 
-### The peak difference, the gain that did not drift, and a loudness comparison that is not a check
+### The peak difference, two wrong explanations, and a loudness comparison that is not a check
 
 At matched loudness the download carries about 2 dB more peak headroom than the page: export peak
--3.0 dBFS against the page's -1.134 dBFS on the aligned 45 s window, loudness -15.0 against -15.1 LUFS.
-Both are peak-safe and that is the whole of the claim. It is not a defect and it is not chased.
+-3.097 dBFS against the page's -1.134 dBFS on the aligned window, loudness -15.0 against -15.1 LUFS.
+Both are peak-safe and that is the whole of the claim.
 
-**The explanation I first offered for it was wrong, and the diagnostic field is what caught it.** The
-guess was that the export's anchor loop re-solves its gain upward because the limiter removes energy, so
-its converged gain sits above the naive anchor and pushes the peaks into the limiter. Engine.lastExport
-now records both numbers side by side, and on Lacrimosa they are identical: naiveAnchorDb -3.789,
-convergedGainDb -3.789, convergedMinusNaiveDb 0.000. The loop does not drift on this take. So the
-1.97 dB is the limiter's own envelope at the transient, which requires the offline render's pre-gain
-peak there to sit about 2 dB above the real-time capture's (+0.69 dBFS against +2.66 dBFS) even though
-the two correlate at 0.999997 across the passage. **That is unexplained and it is the open question in
-this lane**: the next measurement is the export's pre-gain buffer against the live raw capture, sample
-by sample, at the transient at 25.97 s.
+Two explanations for it were offered and both were wrong, each killed by a measurement:
 
-**The ruling stands on its own reasoning rather than on that explanation: the live path keeps the naive
-anchor.** The converged gain is only safe because the export's limiter takes its reduction off the peak
-with look-ahead, and a real-time limiter cannot take that off without clipping or applying a different
-and worse reduction. Putting it on the live master would trade a measured -1.134 dBFS for an unmeasured
-one. The two numbers stay in lastExport, labelled, so the next person finds the difference documented
-instead of rediscovering it.
+1. *The anchor loop drifts upward because the limiter removes energy, so the export's gain sits above
+   the naive anchor and pushes the peaks in.* Killed by the diagnostic field: on Lacrimosa
+   naiveAnchorDb -3.789, convergedGainDb -3.789, convergedMinusNaiveDb 0.000. The loop does not drift.
+2. *The export's limiter takes 1.97 dB off that transient.* Killed by the ceiling: the export's peak in
+   the passage is -3.097 dBFS, which is 1.78 dB BELOW its own converged ceiling of -1.320, so its
+   limiter is idle there too, exactly as the live one is.
+
+What is left is a difference between the two renders, not between the two limiters. The offline render's
+transient peaks at +0.692 dBFS (export peak -3.097 plus the -3.789 gain) against the real-time capture's
++2.66 dBFS, and the local correlation says the waveforms differ exactly where it matters:
+
+| template | correlation | lag |
+| --- | --- | --- |
+| capture 0.7-3.0 s (opening) | 0.992473 | 0 samples |
+| capture 4.0-8.0 s | 0.999990 | 0 samples |
+| capture 24.0-28.0 s (around the transient) | 0.891512 | 0 samples |
+| capture 25.0-27.0 s (transient, tight) | 0.887445 | 0 samples |
+
+So the two renders are the same performance to five decimal places over most of the passage and differ at
+the loudest 2 s of it, at zero lag, on a transient one or two samples wide - the export's value at the
+exact frame where the live capture peaks is -21.0 dBFS. That is a render difference at a spike, not a
+level or a limiter difference, and the slice render's own claim that the pre-roll rebuilds compressor and
+convolver state so slices match a single-pass render is not exact at this transient.
+
+This changes no shipped behaviour - both paths are peak-safe, both at the same loudness, and the live
+anchor keeps the naive gain - so it stays recorded rather than chased. If it is picked up later, the
+measurement is the export's pre-gain buffer against the live raw capture at 25.97 s, and the question is
+whether a 2 dB peak difference on a 1-2 sample transient is audible at all.
+
+**The ruling stands: the live path keeps the naive anchor.** The converged gain is only safe because the
+export's limiter can take its reduction off the peak with look-ahead; a real-time limiter cannot take that
+off without clipping or applying a different and worse reduction, so putting it on the live master would
+trade a measured -1.134 dBFS for an unmeasured one. Both numbers stay in lastExport, labelled.
 
 **And a lesson about the test: a loudness comparison is not sensitive enough to detect a sub-second
 misalignment, so it cannot be used to validate one.** The first cross-check compared a window 0.46 s
-early and read -15.0 against -15.1; the corrected window read -15.0 against -15.1 as well. The
-agreement was never evidence that the alignment was right, only that this passage is loudness-stationary
-enough that a 45 s window of it reads about the same wherever it starts. The correlation is the check:
-0.999997, capture frame 0 at export sample 4,785,316.
+early and read -15.0 against -15.1; the corrected window read -15.0 against -15.1 as well. The agreement
+was never evidence that the alignment was right, only that this passage is loudness-stationary enough
+that a 45 s window of it reads about the same wherever it starts. The same trap in a second form: a
+correlation quoted from a 4 s window says nothing about a sample 20 s outside it, which is how the
+transient difference stayed hidden behind a 0.999990.
