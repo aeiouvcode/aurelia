@@ -548,17 +548,19 @@ const Engine = (() => {
     new Int16Array(ab, 44, frames * ch).set(pcm.subarray(0, frames * ch));
     return new Blob([ab], {type: 'audio/wav'});
   }
-  // Export level: anchor loudness to a fixed RMS, then hold the SAMPLE peak at -1 dBFS with a
-  // look-ahead limiter. Not true peak: measured with a true-peak meter the delivered files read
-  // +0.4, +0.2 and +0.3 dBTP across three configurations (docs/CANARIES.md), so inter-sample peaks
-  // go over 0 dBFS even though every sample is under -1. If -1 dBTP is the requirement, the limiter
-  // needs oversampling or a lower sample ceiling. Peak normalisation made the delivered loudness depend
-  // on the loudest transient, so a timbre change moved the level of the whole take.
-  // EXPORT_CEIL_DB carries a measured margin: the 4x cubic envelope in truePeakEnv under-reads
-  // inter-sample peaks by 0.30 dB against a true-peak meter on this material (measured: an internal
-  // -1.00 read -0.70 dBTP), so the internal ceiling sits 0.30 dB lower to land at -1.0 dBTP. The
-  // meter is the authority; if the envelope changes, re-measure the margin rather than assume it.
-  const EXPORT_RMS_DB = -18, EXPORT_CEIL_DB = -1.30, LA_S = .005, REL_S = .08, ANCHOR_TOL_DB = .05;
+  // Export level: anchor loudness to a fixed RMS, then hold the TRUE peak at -1 dBTP with a
+  // look-ahead limiter. Peak normalisation made the delivered loudness depend on the loudest
+  // transient, so a timbre change moved the level of the whole take; the anchor fixes that.
+  //
+  // The ceiling is measured per take, not fixed. The 4x cubic envelope in truePeakEnv is cheap and
+  // it under-reads inter-sample peaks, but by how much depends on the material at the peak: measured
+  // 0.31 dB on Lacrimosa, 1.20 dB with a +12 dB shelf above 8 kHz on the same take, 3.9 dB on
+  // broadband noise (docs/CANARIES.md). A single margin constant cannot cover that spread, so
+  // sincTruePeak measures this take's own under-read and the internal ceiling is set from it.
+  const EXPORT_RMS_DB = -18, EXPORT_TP_DB = -1, LA_S = .005, REL_S = .08, ANCHOR_TOL_DB = .05;
+  const SINC_PHASES = 16, SINC_TAPS = 32, TPE_WINDOW_DB = 24, TPE_MAX_CANDIDATES = 8192;
+  // What the last export measured about itself, so the numbers can be read back instead of assumed.
+  let lastExport = null;
   // One gain for the whole take, solved so that the DELIVERED rms lands on the anchor and the
   // peak stays under the ceiling. A single pass cannot do both: the gain comes from the
   // pre-limiter rms, then the peak constraint drags the whole take down, so delivered loudness
@@ -592,6 +594,51 @@ const Engine = (() => {
     }
     return env;
   }
+  // A take's true peak, 16-phase windowed-sinc, evaluated only where the cubic envelope says something
+  // is loud. Hann-windowed, 32 taps, unity DC gain. It is the second opinion to the meter,
+  // and it is deliberately conservative: measured 0.02 dB high on Lacrimosa and 0.2 dB high on
+  // broadband noise against ffmpeg's true-peak meter.
+  function sincTruePeak(chans, n, ch, env) {
+    const ker = [];
+    for (let p = 0; p < SINC_PHASES; p++) {
+      const f = p / SINC_PHASES, k = new Float64Array(SINC_TAPS);
+      let sum = 0;
+      for (let t = 0; t < SINC_TAPS; t++) {
+        const x = t - SINC_TAPS / 2 + 1 - f;
+        const s = x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+        const w = 0.5 + 0.5 * Math.cos(Math.PI * x / (SINC_TAPS / 2));
+        k[t] = s * w; sum += k[t];
+      }
+      for (let t = 0; t < SINC_TAPS; t++) k[t] /= sum;
+      ker.push(k);
+    }
+    let envPeak = 0;
+    for (let i = 0; i < n; i++) if (env[i] > envPeak) envPeak = env[i];
+    if (envPeak <= 0) return {peak: 0, underDb: 0, candidates: 0};
+    const floor = envPeak * Math.pow(10, -TPE_WINDOW_DB / 20);
+    const cand = [];
+    for (let i = 1; i < n - 1; i++) if (env[i] >= floor && env[i] >= env[i - 1] && env[i] >= env[i + 1]) cand.push(i);
+    cand.sort((a, b) => env[b] - env[a]);
+    const K = Math.min(cand.length, TPE_MAX_CANDIDATES);
+    let peak = 0;
+    for (let j = 0; j < K; j++) {
+      const i = cand[j];
+      for (let c = 0; c < ch; c++) {
+        const d = chans[c];
+        for (let p = 0; p < SINC_PHASES; p++) {
+          const k = ker[p];
+          let acc = 0;
+          for (let t = 0; t < SINC_TAPS; t++) {
+            const idx = i - SINC_TAPS / 2 + 1 + t;
+            acc += k[t] * d[idx < 0 ? 0 : idx >= n ? n - 1 : idx];
+          }
+          const a = acc < 0 ? -acc : acc;
+          if (a > peak) peak = a;
+        }
+      }
+    }
+    return {peak, underDb: 20 * Math.log10(peak / envPeak), candidates: K};
+  }
   function limitFor(tpe, n, sr, g, ceil) {
     const need = new Float32Array(n);
     let worst = 1;
@@ -620,22 +667,51 @@ const Engine = (() => {
     // real material, which is most of the anchor tolerance
     let ss = 0; for (let c = 0; c < ch; c++) { const d = chans[c]; for (let i = 0; i < n; i++) ss += d[i] * d[i]; }
     const rms = Math.sqrt(ss / Math.max(1, n * ch));
-    const anchor = Math.pow(10, EXPORT_RMS_DB / 20), ceil = Math.pow(10, EXPORT_CEIL_DB / 20);
+    const anchor = Math.pow(10, EXPORT_RMS_DB / 20);
     if (rms <= 1e-6) { const out = new Float32Array(n); out.fill(1); return out; }
     // The envelope is scale-invariant, so it is computed once here rather than in every pass.
     const tpe = truePeakEnv(chans, n, ch);
-    let g = anchor / rms, gains = null;
-    for (let it = 0; it < 12; it++) {
-      gains = limitFor(tpe, n, sr, g, ceil);
-      let ss2 = 0;
-      for (let c = 0; c < ch; c++) { const d = chans[c]; for (let i = 0; i < n; i++) { const v = d[i] * gains[i]; ss2 += v * v; } }
-      const outRms = Math.sqrt(ss2 / Math.max(1, n * ch));
-      const err = outRms > 1e-9 ? anchor / outRms : 1;
-      if (Math.abs(20 * Math.log10(err)) < ANCHOR_TOL_DB) break;
-      g *= err;
+    // The ceiling is set by measuring the DELIVERED true peak, not the input's. Measuring the input's
+    // under-read and applying it does not transfer: the limiter flattens the peak region it would have
+    // measured, which raises the inter-sample overshoot relative to the envelope. Measured on Lacrimosa:
+    // the input under-read 0.129 dB, the delivered file's was 0.314, and a ceiling set from the input
+    // delivered -0.8 dBTP against a -1.0 target (docs/CANARIES.md).
+    // So this is a fixed point: limit, measure what came out, correct the ceiling, repeat. The anchor
+    // loop re-solves the gain each pass, so delivered loudness does not pay for the correction.
+    const dbOf = (x) => 20 * Math.log10(Math.max(x, 1e-12));
+    const tpIn = sincTruePeak(chans, n, ch, tpe);
+    let ceilDb = Math.max(EXPORT_TP_DB - Math.max(0, Math.min(9, tpIn.underDb)), -12);
+    const passes = [];
+    let gains = null, excessDb = 0;
+    for (let pass = 0; pass < 4; pass++) {
+      const ceil = Math.pow(10, ceilDb / 20);
+      let g = anchor / rms;
+      for (let it = 0; it < 12; it++) {
+        gains = limitFor(tpe, n, sr, g, ceil);
+        let ss2 = 0;
+        for (let c = 0; c < ch; c++) { const d = chans[c]; for (let i = 0; i < n; i++) { const v = d[i] * gains[i]; ss2 += v * v; } }
+        const outRms = Math.sqrt(ss2 / Math.max(1, n * ch));
+        const err = outRms > 1e-9 ? anchor / outRms : 1;
+        if (Math.abs(20 * Math.log10(err)) < ANCHOR_TOL_DB) break;
+        g *= err;
+      }
+      // Measure the delivered signal itself: this is the only measurement that can be right.
+      const del = [];
+      for (let c = 0; c < ch; c++) { const d = chans[c], o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = d[i] * gains[i]; del.push(o); }
+      const dEnv = truePeakEnv(del, n, ch);
+      const dTp = sincTruePeak(del, n, ch, dEnv);
+      excessDb = dbOf(dTp.peak) - EXPORT_TP_DB;
+      passes.push({ceilDb: +ceilDb.toFixed(3), deliveredTpDb: +dbOf(dTp.peak).toFixed(3), excessDb: +excessDb.toFixed(3)});
+      // Only ever correct downward. If the delivered peak is at or under the target the ceiling is no
+      // longer what is setting the level (the anchor is), and raising it just chases a bound that does
+      // not bind: measured on broadband noise, the delivered peak sat at -7.418 through four passes
+      // while the ceiling climbed to +14.2 dB.
+      if (excessDb <= 0.02) break;
+      ceilDb -= excessDb;
     }
+    lastExport = {rmsInDb: dbOf(rms), inputUnderReadDb: tpIn.underReadDb, passes, residualDb: passes.length > 1 ? +(passes[passes.length - 1].deliveredTpDb - passes[passes.length - 2].deliveredTpDb).toFixed(3) : 0, finalTpDb: passes[passes.length - 1].deliveredTpDb, ceilDb: passes[passes.length - 1].ceilDb};
     return gains;
   }
 
-  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, get chainReport() { return chainReport; }, SAMPLE_SETS};
+  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, get chainReport() { return chainReport; }, get lastExport() { return lastExport; }, SAMPLE_SETS};
 })();

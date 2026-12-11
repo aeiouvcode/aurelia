@@ -827,3 +827,36 @@ chosen; if the envelope changes, it has to be re-measured.
 The cost: loudness and LRA did not move at all, the anchor is still -18.00 within its 0.05 dB
 tolerance, and the top end moved 0.27 dB on the loud bars. That is a real side effect of the limiter
 engaging slightly more, not zero, and it is recorded rather than rounded away.
+
+### The export ceiling is measured on the delivered file, per take
+
+A fixed internal ceiling of -1.30 dB held -1.0 dBTP on Lacrimosa and on nothing else: the 4x cubic
+envelope under-reads a true-peak meter by an amount that depends on the material at the peak (0.31 dB
+on Lacrimosa, 1.20 dB with a +12 dB shelf above 8 kHz, 3.9 dB on broadband noise). So the export now
+measures each take's own true peak and sets the ceiling from it.
+
+The first attempt measured the under-read on the INPUT and applied it. That cannot work: the limiter
+flattens the peak region it would have measured, which raises the inter-sample overshoot relative to
+the envelope. Measured on the real take, the input read 0.129 dB of under-read, the ceiling was set to
+-1.129, and the delivered file came out at -0.8 dBTP - worse than the fixed constant it replaced.
+
+So the measurement is on the output, and the ceiling is a fixed point: limit, measure the delivered
+true peak with a 16-phase sinc detector, correct the ceiling by the excess, repeat. The anchor loop
+re-solves the gain each pass, so loudness does not pay for the correction.
+
+| take | pass 1 delivered | pass 2 delivered | residual | ceiling | meter |
+| --- | --- | --- | --- | --- | --- |
+| Lacrimosa 44.1k | -0.809 dBTP | -1.000 dBTP | -0.191 | -1.320 | -1.0 dBTP |
+| Lacrimosa +12 dB shelf above 8 kHz | -0.880 dBTP | -1.000 dBTP | -0.120 | -2.413 | -1.1 dBTP |
+| broadband noise | -7.418 dBTP | (ceiling not binding) | 0 | -5.062 | -7.7 dBTP |
+
+Both real cases converge in two passes and the second pass lands the delivered peak on -1.000 exactly.
+Integrated loudness and LRA did not move: Lacrimosa is -15.1 LUFS and 5.5 LU before and after, RMS
+-18.008 against the -18.00 anchor.
+
+The converged ceiling for Lacrimosa is -1.320, which is why the old -1.30 constant looked right: it
+matched this material and nothing else.
+
+The asymmetry, stated because it is real and only one side can hurt: on tonal material the detector
+under-corrects if it measures the wrong signal, and on continuously peaky material the limiter's gain
+modulation does more than asked, so noise lands at -7.7 dBTP against a -1.0 target. That side is safe.

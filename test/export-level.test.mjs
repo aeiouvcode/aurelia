@@ -27,9 +27,10 @@ function extract(name) {
   }
   return src.slice(start, i + 1);
 }
-const consts = src.match(/const EXPORT_RMS_DB = [^;]+;/)[0];
-const factory = new Function(`${consts}\n${extract('truePeakEnv')}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB};`);
-const {exportGains, EXPORT_RMS_DB, EXPORT_CEIL_DB} = factory();
+const consts = src.match(/const EXPORT_RMS_DB = [^;]+;/)[0] + '\n' + src.match(/const SINC_PHASES = [^;]+;/)[0] + '\nlet lastExport = null;';
+const factory = new Function(`${consts}\n${extract('truePeakEnv')}\n${extract('sincTruePeak')}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_TP_DB, get lastExport() { return lastExport; }};`);
+const eng = factory();
+const {exportGains, EXPORT_RMS_DB, EXPORT_TP_DB} = eng;
 
 const SR = 44100, SECS = 20, N = SR * SECS;
 const chans = (fn) => [Float32Array.from({length: N}, (_, i) => fn(i, 0)), Float32Array.from({length: N}, (_, i) => fn(i, 1))];
@@ -51,7 +52,7 @@ const check = (name, ok, detail) => { cases.push({name, ok, detail}); };
   const g = exportGains(cs, N, 2, SR);
   const r = db(rms(cs, g));
   check('steady take hits the loudness anchor', Math.abs(r - EXPORT_RMS_DB) < 0.2, `${r.toFixed(2)} dBFS vs ${EXPORT_RMS_DB}`);
-  check('steady take stays under the ceiling', db(peak(cs, g)) <= EXPORT_CEIL_DB + 0.01, `${db(peak(cs, g)).toFixed(2)} dBFS`);
+  check('steady take stays under the ceiling', db(peak(cs, g)) <= eng.lastExport.ceilDb + 0.01, `${db(peak(cs, g)).toFixed(2)} dBFS`);
 }
 
 // 2. same score, brighter timbre and a sharper transient (the canary case)
@@ -61,7 +62,7 @@ const check = (name, ok, detail) => { cases.push({name, ok, detail}); };
   const g = exportGains(cs, N, 2, SR);
   const r = db(rms(cs, g)), p = db(peak(cs, g));
   check('timbre change keeps the delivered loudness', Math.abs(r - EXPORT_RMS_DB) < 0.6, `${r.toFixed(2)} dBFS vs ${EXPORT_RMS_DB}`);
-  check('transient is held under the ceiling', p <= EXPORT_CEIL_DB + 0.01, `${p.toFixed(2)} dBFS`);
+  check('transient is held under the ceiling', p <= eng.lastExport.ceilDb + 0.01, `${p.toFixed(2)} dBFS`);
   const oldGain = 0.98 / Math.max(...cs.map(c => c.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
   const oldDb = db(rms(cs, new Float32Array(N).fill(oldGain)));
   check('old peak normalisation would have moved the level', Math.abs(oldDb - EXPORT_RMS_DB) > 0.6, `old path ${oldDb.toFixed(2)} dBFS (regression this test guards)`);
@@ -97,7 +98,7 @@ for (const target of [6, 9, 12, 14, 16]) {
   const g = exportGains(cs, N, 2, SR);
   const r = db(rms(cs, g)), p = db(peak(cs, g));
   check(`crest ${crest.toFixed(1)} dB: delivered loudness holds`, Math.abs(r - EXPORT_RMS_DB) <= 0.5, `${r.toFixed(2)} dBFS vs ${EXPORT_RMS_DB}`);
-  check(`crest ${crest.toFixed(1)} dB: peak under the ceiling`, p <= EXPORT_CEIL_DB + 0.01, `${p.toFixed(2)} dBFS`);
+  check(`crest ${crest.toFixed(1)} dB: peak under the ceiling`, p <= eng.lastExport.ceilDb + 0.01, `${p.toFixed(2)} dBFS`);
 }
 
 let bad = 0;
