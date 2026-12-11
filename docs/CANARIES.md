@@ -923,3 +923,52 @@ plays. The only path that produces one is the offline render, and rendering the 
 110 s of wall clock for 185.6 s of audio, a ratio of 0.59, before the export's own gain solve. Deriving
 the anchor the way the export does would put two minutes in front of a tap on Play. Every table entry
 is therefore measured through the export path, with the method recorded beside it.
+
+## The live master carries the export's loudness, and the anchor cannot sit before the compressor
+
+The limiter made the live path peak-safe but left it 3.7 LU louder than its own download. The gap is
+the export's anchor gain, solved so the delivered RMS lands on -18 dBFS. The live path cannot solve
+that itself - the only thing that produces a buffer is the offline render, and the whole Lacrimosa
+took 110 s of wall clock for 185.6 s of audio, ratio 0.59, which would put two minutes in front of a
+tap on Play. So each score's gain is measured once through the export path (Engine.lastExport.rmsInDb,
+the render's own stereo RMS, gain = -18 minus that) and applied on the live master.
+
+| score | render RMS | anchor gain | export ceiling | export delivered TP |
+| --- | --- | --- | --- | --- |
+| Lacrimosa | -14.211 dBFS | -3.789 dB | -1.320 | -1.000 dBTP |
+| Swan Lake | -12.465 dBFS | -5.535 dB | -1.000 | -4.623 dBTP |
+| Ode to Joy | -14.015 dBFS | -3.985 dB | -1.000 | -2.447 dBTP |
+| Prelude in C | -16.387 dBFS | -1.613 dB | -1.001 | -3.804 dBTP |
+
+3.9 dB of spread across four scores, so a single fixed trim would be wrong by up to 2 dB on this set.
+The -3.66 dB trim that looked right on Lacrimosa looked right because that score sits in the middle of
+the spread, which is the difference between a number that happened to work and a table that has to
+exist.
+
+Three of the four are anchor-limited: after the anchor, Swan Lake peaks 3.6 dB below the ceiling, Ode
+to Joy 1.4, Prelude 2.8. On those the limiter never engages, so the limiter is verified on Lacrimosa
+and nowhere else - a limiter that only ever sees a signal below its threshold has not been tested.
+
+**Where the gain goes matters as much as how much.** Applied on the master gain, before the crossover
+and the compressor, a -3.789 dB trim delivered -1.9 LU: I went -11.3 to -13.2 LUFS and RMS -14.08 to
+-16.09 dBFS, because the compressor's gain reduction depends on level and gave back half the trim. The
+export applies its gain after the whole chain, so the live path applies it there too, as the limiter's
+own trim. Post-chain the same -3.789 dB is a true -3.789 dB.
+
+Measured on Lacrimosa bars 19-25 at 44.1 kHz with the anchor applied post-chain: I -15.1 LUFS, LRA
+4.4, true peak -1.1 dBTP, sample peak -1.1332 dBFS, RMS -17.93 dBFS, flat factor 0.000000, zero
+dropouts. The export reads -15.1 LUFS for the whole take and -15.0 for the same 42 s. The limiter
+reported 0.00 dB of maximum gain reduction, so on this passage it is idle and the anchor alone sets the
+level, which is the shape the export has too.
+
+One difference left open rather than explained away: at the same loudness the export's 42 s section
+peaks at -3.0 dBTP against the live path's -1.1, because the export's limiter is modulating gain
+continuously from the take's loudest region while the live limiter is idle here. Both are peak-safe.
+The export's time alignment against score time is assumed from the pre-roll trim, not independently
+verified, so treat the 1.9 dB as a difference to explain rather than a defect.
+
+The table is keyed by score id and read at play time. Asserted on the graph that was actually built,
+not on the table: cold start Lacrimosa -3.789 dB (master gain 0.6788); switch mid-session to Swan Lake
+-5.535 dB (0.5552), so nothing is carried over; an id with no row resolves to 0.0 dB and unity gain
+1.05, never a boost and never the previous score's value; and a known row after that miss returns its
+own -1.613 dB (0.872).

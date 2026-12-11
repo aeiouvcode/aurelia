@@ -451,7 +451,12 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
       // minus whatever the live limiter already pulls, which is a measurement per path per rate, not a
       // lookup of a safe number. Measured on Lacrimosa bars 19-25 at both rates.
       const ceilDb = window.AURELIA_LIM_CEIL !== undefined ? +window.AURELIA_LIM_CEIL : (sr < 40000 ? -1.271 : -1.000);
-      const trimDb = window.AURELIA_LIM_TRIM !== undefined ? +window.AURELIA_LIM_TRIM : 0;
+      // The anchor is applied HERE, after the whole master chain, because that is where the export
+      // applies it. Put on the master gain instead it is partly given back by the compressor, whose
+      // gain reduction depends on level: measured, a -3.789 dB master trim delivered -1.9 LU on
+      // Lacrimosa bars 19-25 (I -11.3 to -13.2 LUFS, RMS -14.08 to -16.09 dBFS). Post-chain it is a
+      // true -3.789 dB.
+      const trimDb = (window.AURELIA_LIM_TRIM !== undefined ? +window.AURELIA_LIM_TRIM : 0) + anchorDb;
       const node = new AudioWorkletNode(ctx, 'aurelia-limiter', {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers',
@@ -462,9 +467,25 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
       limNode = node; limState = {ok: true, ceilDb, trimDb, sr};
       return node;
     } catch (e) {
-      limFailed = true; limState = {ok: false, err: String(e)};
+      limFailed = true; limState = {ok: false, err: String(e), anchorFallbackDb: anchorDb};
       return ctx.destination;
     }
+  }
+  // ---------- per-score anchor gain ----------
+  // The export solves one gain for the whole take so the delivered RMS lands on -18 dBFS. The live
+  // path cannot solve that itself: the only thing that produces a buffer is the offline render, and
+  // rendering the whole Lacrimosa took 110 s of wall clock for 185.6 s of audio (ratio 0.59), which
+  // would put two minutes in front of a tap on Play. So each score's gain is measured once through
+  // the export path - Engine.lastExport.rmsInDb, the render's own stereo RMS, gain = -18 minus that -
+  // and applied here as a master gain before the limiter, which is where the export applies it.
+  // Measured at 44.1 kHz, four scores, 3.9 dB of spread between them: a single trim would be wrong
+  // by up to 2 dB on this set. docs/CANARIES.md carries the table and the method.
+  const ANCHOR_GAIN_DB = {lacrimosa: -3.789, 'swan-lake': -5.535, ode: -3.985, prelude: -1.613};
+  let anchorDb = 0, anchorId = null;
+  function setAnchor(id) {
+    anchorId = id && ANCHOR_GAIN_DB[id] !== undefined ? id : null;
+    anchorDb = anchorId ? ANCHOR_GAIN_DB[anchorId] : 0;
+    return anchorDb;
   }
   function masterOutput(ctx, master, out) {
     if (!out) out = ctx.destination;
@@ -503,9 +524,13 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
     return {comp, report};
   }
   function buildGraph(ctx, parts, out) {
-    const master = ctx.createGain(); master.gain.value = 1.05;
+    // If the worklet could not load, the anchor falls back to the master gain: the compressor gives back
+    // part of it, so the level is not exact, but a page 3.8 dB louder than its download is worse.
+    const fbDb = limFailed ? anchorDb : 0;
+    const master = ctx.createGain(); master.gain.value = 1.05 * Math.pow(10, fbDb / 20);
     const {comp, report} = masterOutput(ctx, master, out); chainReport = report;
     report.limiter = limState;
+    report.anchor = {id: anchorId, gainDb: anchorDb, applied: limFailed ? 'master-gain-fallback' : 'worklet-trim', masterGain: +master.gain.value.toFixed(4), trimDb: limState ? limState.trimDb : null};
 
     if (window.AURELIA_PROBE) { // test hook: white noise straight into the master, for measuring the chain flat
       const pn = ctx.createBufferSource(); pn.buffer = noise(ctx); pn.loop = true; pn.connect(master); pn.start(0);
@@ -835,5 +860,5 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
     return gains;
   }
 
-  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, set onEnd(f) { onEnd = f; }, get chainReport() { return chainReport; }, get lastExport() { return lastExport; }, get limiter() { return limState; }, get limiterStats() { return limStats; }, SAMPLE_SETS};
+  return {loadSet, instrumentFor, vowelOf, play, stop, now, isPlaying: () => playing, setLevel, render, wav, setAnchor, set onEnd(f) { onEnd = f; }, get chainReport() { return chainReport; }, get lastExport() { return lastExport; }, get limiter() { return limState; }, get limiterStats() { return limStats; }, SAMPLE_SETS};
 })();

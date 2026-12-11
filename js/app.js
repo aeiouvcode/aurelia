@@ -222,6 +222,9 @@ function seekTo(frac) {
 // ---------- loading ----------
 async function loadSource(data, kind, meta) {
   Engine.stop(); setPlayIcon(false); cancelAnimationFrame(raf); resumeAt = 0; const gen = ++loadGen;
+  // the live master carries the same anchor gain the export solves for this score, so the page and
+  // the download play at the same level; an opened file has no measured entry and runs at unity
+  Engine.setAnchor(meta && meta.id ? meta.id : null);
   source = data; sourceKind = kind;
   partsXml = kind === 'musicxml' ? listPartsXml(data) : [];
   const ok = data instanceof ArrayBuffer ? tk.loadZipDataBuffer(data) : tk.loadData(data);
