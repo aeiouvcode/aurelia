@@ -829,7 +829,7 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
     const tpIn = sincTruePeak(chans, n, ch, tpe);
     let ceilDb = Math.max(EXPORT_TP_DB - Math.max(0, Math.min(9, tpIn.underDb)), -12);
     const passes = [];
-    let gains = null, excessDb = 0;
+    let gains = null, excessDb = 0, gFinal = anchor / rms;
     for (let pass = 0; pass < 4; pass++) {
       const ceil = Math.pow(10, ceilDb / 20);
       let g = anchor / rms;
@@ -842,6 +842,7 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
         if (Math.abs(20 * Math.log10(err)) < ANCHOR_TOL_DB) break;
         g *= err;
       }
+      gFinal = g;
       // Measure the delivered signal itself: this is the only measurement that can be right.
       const del = [];
       for (let c = 0; c < ch; c++) { const d = chans[c], o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = d[i] * gains[i]; del.push(o); }
@@ -856,7 +857,13 @@ registerProcessor('aurelia-limiter', AureliaLimiter);
       if (excessDb <= 0.02) break;
       ceilDb -= excessDb;
     }
-    lastExport = {rmsInDb: dbOf(rms), inputUnderReadDb: tpIn.underReadDb, passes, residualDb: passes.length > 1 ? +(passes[passes.length - 1].deliveredTpDb - passes[passes.length - 2].deliveredTpDb).toFixed(3) : 0, finalTpDb: passes[passes.length - 1].deliveredTpDb, ceilDb: passes[passes.length - 1].ceilDb};
+    // naiveAnchorDb is the gain the live path applies, -18 minus the render RMS, recomputable by hand.
+    // convergedGainDb is the gain this loop settled on, higher because the limiter removes energy and
+    // the loop re-solves upward. Their gap is the limiter's average work on the take, and the reason
+    // the download's peaks sit about 2 dB below the page's at matched loudness (docs/CANARIES.md).
+    // Recorded, not used: the live path keeps the naive anchor, because a real-time limiter cannot take
+    // that reduction off the peak with the offline look-ahead that made the converged gain safe.
+    lastExport = {rmsInDb: dbOf(rms), naiveAnchorDb: +(EXPORT_RMS_DB - dbOf(rms)).toFixed(3), convergedGainDb: +dbOf(gFinal).toFixed(3), convergedMinusNaiveDb: +(dbOf(gFinal) - (EXPORT_RMS_DB - dbOf(rms))).toFixed(3), inputUnderReadDb: tpIn.underReadDb, passes, residualDb: passes.length > 1 ? +(passes[passes.length - 1].deliveredTpDb - passes[passes.length - 2].deliveredTpDb).toFixed(3) : 0, finalTpDb: passes[passes.length - 1].deliveredTpDb, ceilDb: passes[passes.length - 1].ceilDb};
     return gains;
   }
 

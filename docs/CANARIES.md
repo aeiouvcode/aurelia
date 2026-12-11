@@ -1014,3 +1014,34 @@ So the two paths reach the same loudness by different means: the export trades 2
 of gain, the live path applies the naive anchor and never engages its limiter. Both are peak-safe. This
 is a dynamics difference, not a defect, and closing it would mean applying the export's converged gain
 rather than the naive anchor - which Engine.lastExport does not record yet.
+
+### The peak difference, the gain that did not drift, and a loudness comparison that is not a check
+
+At matched loudness the download carries about 2 dB more peak headroom than the page: export peak
+-3.0 dBFS against the page's -1.134 dBFS on the aligned 45 s window, loudness -15.0 against -15.1 LUFS.
+Both are peak-safe and that is the whole of the claim. It is not a defect and it is not chased.
+
+**The explanation I first offered for it was wrong, and the diagnostic field is what caught it.** The
+guess was that the export's anchor loop re-solves its gain upward because the limiter removes energy, so
+its converged gain sits above the naive anchor and pushes the peaks into the limiter. Engine.lastExport
+now records both numbers side by side, and on Lacrimosa they are identical: naiveAnchorDb -3.789,
+convergedGainDb -3.789, convergedMinusNaiveDb 0.000. The loop does not drift on this take. So the
+1.97 dB is the limiter's own envelope at the transient, which requires the offline render's pre-gain
+peak there to sit about 2 dB above the real-time capture's (+0.69 dBFS against +2.66 dBFS) even though
+the two correlate at 0.999997 across the passage. **That is unexplained and it is the open question in
+this lane**: the next measurement is the export's pre-gain buffer against the live raw capture, sample
+by sample, at the transient at 25.97 s.
+
+**The ruling stands on its own reasoning rather than on that explanation: the live path keeps the naive
+anchor.** The converged gain is only safe because the export's limiter takes its reduction off the peak
+with look-ahead, and a real-time limiter cannot take that off without clipping or applying a different
+and worse reduction. Putting it on the live master would trade a measured -1.134 dBFS for an unmeasured
+one. The two numbers stay in lastExport, labelled, so the next person finds the difference documented
+instead of rediscovering it.
+
+**And a lesson about the test: a loudness comparison is not sensitive enough to detect a sub-second
+misalignment, so it cannot be used to validate one.** The first cross-check compared a window 0.46 s
+early and read -15.0 against -15.1; the corrected window read -15.0 against -15.1 as well. The
+agreement was never evidence that the alignment was right, only that this passage is loudness-stationary
+enough that a 45 s window of it reads about the same wherever it starts. The correlation is the check:
+0.999997, capture frame 0 at export sample 4,785,316.
