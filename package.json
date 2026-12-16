@@ -1,0 +1,9 @@
+{
+  "name": "aurelia",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Aurelia - a score-first browser orchestra. This file exists so the test suite has an entry point a stranger can find.",
+  "scripts": {
+    "test": "node test/run-all.mjs"
+  }
+}

@@ -31,3 +31,20 @@ Then open http://localhost:8000.
 ## Credits
 
 Sources and licenses for the scores, samples and engraver are listed in [NOTICE.txt](NOTICE.txt). Verovio is LGPL-3.0-or-later; the samples are CC0.
+
+## Tests
+
+`npm test` runs the suite: eight files under `test/`, spawned by `test/run-all.mjs`, 67 assertions, no
+dependencies beyond Node itself.
+
+    npm test                 # same as: node test/run-all.mjs
+    npm test -- --strict     # also fails when a check is UNRUN
+
+The runner reads each file's exit code as well as its output, so a file that crashes after printing a PASS is
+reported `CRASHED` and not `ok`, and each file carries a recorded assertion count, so a file that runs fewer
+checks than it is recorded to have is reported `SHORT`. Both are failures and the run exits non-zero. The
+states are `ok`, `FAILED`, `CRASHED`, `SHORT`, `DID NOT RUN` and `RAN, UNRUN` - the last for a check that
+cannot run without inputs, which is a state and not a pass.
+
+The gates these files enforce, and what each one's expected values come from, are in `docs/EVIDENCE.md`
+under "The gates a stranger can run".

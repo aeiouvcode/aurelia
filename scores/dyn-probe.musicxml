@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+<work><work-title>Dynamics probe</work-title></work>
+<part-list>
+<score-part id="P1"><part-name>Violoncello</part-name><part-abbreviation>Vc.</part-abbreviation>
+<score-instrument id="P1-I1"><instrument-name>Violoncello</instrument-name></score-instrument></score-part>
+</part-list>
+<part id="P1">
+<measure number="1">
+<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes>
+<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome></direction-type><sound tempo="60"/></direction>
+<direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>2</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="2">
+<direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="3">
+<direction placement="below"><direction-type><dynamics><p/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="4">
+<direction placement="below"><direction-type><dynamics><mp/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>2</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="5">
+<direction placement="below"><direction-type><dynamics><mp/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="6">
+<direction placement="below"><direction-type><dynamics><mp/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="7">
+<direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>2</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="8">
+<direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="9">
+<direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="10">
+<direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>2</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="11">
+<direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="12">
+<direction placement="below"><direction-type><dynamics><f/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="13">
+<direction placement="below"><direction-type><dynamics><ff/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>2</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="14">
+<direction placement="below"><direction-type><dynamics><ff/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="15">
+<direction placement="below"><direction-type><dynamics><ff/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="16">
+<direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="17">
+<direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type></direction>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type></note>
+<note><rest/><duration>4</duration><voice>1</voice><type>quarter</type></note>
+</measure>
+<measure number="18"><note><rest/><duration>12</duration><voice>1</voice><type>half</type></note></measure>
+</part></score-partwise>

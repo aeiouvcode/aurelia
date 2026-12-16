@@ -38,8 +38,15 @@ const reporter = new Function('window', `${extract('progressReporter')}\nreturn 
 }
 
 // ---- wav(): the file stops at the last non-zero sample ----
-const consts = src.match(/const EXPORT_RMS_DB[^;]*;/)[0] + '\n' + src.match(/const SINC_PHASES[^;]*;/)[0] + '\nlet lastExport = null;';
-const wavFn = new Function('window', `${consts}\n${extract('truePeakEnv')}\n${extract('sincTruePeak')}\n${extract('limitFor')}\n${extract('exportGains')}\n${extract('wav')}\nreturn wav;`)({});
+// Every top-level constant, not a hand-picked two: the first version listed EXPORT_RMS_DB and SINC_PHASES
+// and broke the moment exportGains started reading EXPORT_LUFS.
+// The engine's own scope is the two-space indent; a deeper const belongs to a function body and must not
+// be hoisted here (hoisting one shadowed a generator seed and the module would not even parse).
+const consts = (src.match(/\n  const [A-Z_][A-Z0-9_]* = [^;{}()]*;/g) || []).join('\n') + '\nlet lastExport = null;';
+// Every function wav() and exportGains() call has to be listed here, and a missing one is a crash at the
+// first call, not a compile error: `integratedLoudness` was added to exportGains and left out of this list,
+// so the six checks below stopped running while the three above them kept printing PASS.
+const wavFn = new Function('window', `${consts}\n${extract('kWeights')}\n${extract('integratedLoudness')}\n${extract('truePeakEnv')}\n${extract('sincTruePeak')}\n${extract('limitFor')}\n${extract('exportGains')}\n${extract('wav')}\nreturn wav;`)({});
 {
   const sr = 44100, secs = 3, n = sr * secs, tail = Math.floor(sr * 1.2);
   // The silent region is NOT exact zero: it is sub-LSB noise, the way a hall really decays

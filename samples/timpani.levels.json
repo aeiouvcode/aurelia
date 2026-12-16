@@ -1,0 +1,49 @@
+{
+ "set": "timpani",
+ "mp3": "timpani.mp3",
+ "mp3_sha256": "f5cc25bce3cae11664df6bf76ab08e2d59d109ae95325e055601e6be01059c8b",
+ "method": "one written note alone (dur 1.5 s), dry, no compressor, whole-buffer RMS over a 3 s buffer at 44.1 kHz; eff = rms / lvl, the delivered level per unit of the engine level",
+ "generator": "tools/measure/gen-layer-levels.js",
+ "zones": [
+  {
+   "pitch": 41.7,
+   "vel": 3,
+   "amp": 0.78,
+   "lvl": 0.420871,
+   "rms": 0.02104939,
+   "eff": 0.050014,
+   "from": "scalar" },
+  {
+   "pitch": 46.8,
+   "vel": 3,
+   "amp": 0.78,
+   "lvl": 1.043816,
+   "rms": 0.02128401,
+   "eff": 0.020391,
+   "from": "scalar" },
+  {
+   "pitch": 50.4,
+   "vel": 3,
+   "amp": 0.78,
+   "lvl": 0.676005,
+   "rms": 0.02173395,
+   "eff": 0.032151,
+   "from": "scalar" },
+  {
+   "pitch": 53.3,
+   "vel": 3,
+   "amp": 0.78,
+   "lvl": 0.996762,
+   "rms": 0.02135224,
+   "eff": 0.021422,
+   "from": "scalar" },
+  {
+   "pitch": 55.6,
+   "vel": 3,
+   "amp": 0.78,
+   "lvl": 1.035517,
+   "rms": 0.021017,
+   "eff": 0.020296,
+   "from": "scalar" } ],
+ "curves": []
+}

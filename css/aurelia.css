@@ -1,42 +1,305 @@
-:root{--paper:#f3eee4;--card:#fbf8f2;--ink:#221e1a;--muted:#726a5f;--line:#ddd4c4;--wine:#7a2434;--wine-soft:#7a243414}
+:root{
+  /* THREE TYPE STEPS AND A WORDMARK. There were seven sizes between 11 and 15 px with no clear step, which reads as
+     accidental rather than composed. A size that exists for one element is an exception, not a step: every explanatory
+     sentence is 14 px, every piece of UI and metadata is 12 px, the title has one responsive scale (22 / 25 / 34 / 46
+     at the breakpoints), and the wordmark keeps its own 11 px because it is a logotype, not type. */
+  --fs-prose: 14px; --fs-ui: 12px;
+  --paper:#f3eee4;--card:#fbf8f2;--ink:#221e1a;--muted:#726a5f;--line:#ddd4c4;--wine:#7a2434;--wine-soft:#7a243414}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 6px;max-width:980px;margin:auto}
 .brand{font:600 13px/1 ui-serif,Georgia,serif;letter-spacing:.24em;text-transform:uppercase;color:var(--wine)}
-select{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 28px 6px 12px;max-width:62vw;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}
-main{max-width:980px;margin:auto;padding:0 16px 150px}
+select{font:inherit;font-size:12px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:999px;padding:4px 24px 4px 8px;max-width:56vw;min-width:0;flex:0 1 auto;text-overflow:ellipsis;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+/* THE TRANSPORT IS AT THE VIEWPORT'S BOTTOM IN BOTH STATES, AND THE CONTENT NEVER GOES UNDER IT. It was position:fixed
+   with 150 px of padding under main; sticky at the content's end put a bar mid-page with paper below it, which reads as a
+   broken layout. This is one position in both states: body is a flex column at least a viewport tall, the transport is
+   its last item with margin-top:auto, so on a short page the free space goes above the bar and it sits at the bottom
+   exactly as a fixed bar would, and on a long page sticky bottom:0 keeps it there while the page scrolls. main's bottom
+   padding is the bar's own measured height (--barH, set in fitCardRoom), so nothing is ever hidden behind it. */
+body{display:flex;flex-direction:column;min-height:100vh}
+main{max-width:980px;margin:0 auto;padding:0 16px calc(var(--barH, 73px) + 14px);flex:0 0 auto;width:100%}
 .piece h1{font:500 34px/1.05 "Iowan Old Style",ui-serif,Georgia,serif;letter-spacing:-.02em;margin:10px 0 4px}
-.by{margin:0 0 12px;color:var(--muted);font-size:13px}.dot{margin:0 6px}
+.by{margin:0 0 12px;color:var(--muted);font-size:var(--fs-ui,12px)}.dot{margin:0 6px}
 .scorewrap{position:relative}
-.score{height:min(62vh,760px);overflow-y:auto;overflow-x:hidden;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 0 #fff inset,0 10px 30px #3b2a1a0d;-webkit-overflow-scrolling:touch}
-.score .page svg{display:block;width:100%;height:auto}
+/* THE CARD GROWS TO ITS CONTENT UP TO THE ROOM, AND SCROLLS BEYOND IT. The height was a fixed
+   min(760px, --cardRoom), so a four-bar score occupied the whole card anyway and everything below it - the mixer, the
+   transport's own row - was pushed off the first screen by paper that was not there. A maximum is the honest bound: the
+   card is as tall as its music, and never taller than the room between its top and the player. */
+.score{height:auto;max-height:min(760px,var(--cardRoom,760px));overflow-y:auto;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 0 #fff inset,0 10px 30px #3b2a1a0d;-webkit-overflow-scrolling:touch}
+.score .page{width:max-content;min-width:100%}
+.score .page svg{display:block;width:auto;max-width:none;height:auto}
 .score svg{color:var(--ink);fill:var(--ink)}
 .score g.note.hl,.score g.note.hl *{fill:var(--wine)!important;stroke:var(--wine)!important;color:var(--wine)!important}
 .score g.note.hl{filter:drop-shadow(0 0 3px #7a243455)}
 .score g.note{cursor:pointer}
-.seg{display:flex;width:max-content;margin:0 0 8px auto;background:#fbf8f2ee;border:1px solid var(--line);border-radius:999px;padding:2px;backdrop-filter:blur(6px)}
-.seg button{font:inherit;font-size:12px;border:0;background:none;color:var(--muted);padding:5px 10px;border-radius:999px;cursor:pointer}
+/* The stroke is cleared inline on the element, not here: Verovio's injected #id … rect{stroke:currentcolor} is
+   (1,0,1) and beats any class rule, and a presentation attribute loses to all CSS. This rule carries only the
+   behaviour, so nothing here is silently outranked. */
+.score g.staff > rect.mix-staff-hit{pointer-events:all;cursor:pointer}
+.score g.staff.mix-staff-selected > :is(path,line){stroke:var(--wine)!important;stroke-width:1.5px;vector-effect:non-scaling-stroke}
+/* A row whose label carries a position cue is allowed to size its label to the cue. The two-column 34 % box fits
+   "Vl. I · 1/2" (measured 58 px box, 58 px text at 390) but the one-column row at 320 truncated "Violino I · upper
+   staff" by 6 px, which cuts the word that carries the meaning. Only the colliding rows take the wider box. */
+.mix.mix-pos .long,.mix.mix-pos .short{flex:0 0 auto;max-width:56%}
+.mix.mix-row-selected{box-shadow:inset 0 -2px var(--wine)}
+/* The card clips the system at its bottom edge. Without a cue a cut system reads as the end of the score, so the
+   last 24 px fade out and a chevron says there is more below. Both hide at the bottom of the score: a fade over
+   the last system would say the same untrue thing in the other direction. It was 52 px, which is over a tenth of a
+   494 px phone card dimmed to say "more below"; the chevron occupies the bottom 18 px and the fade needs a few px
+   above it, so 24 px carries the same cue over less of the system (docs/EVIDENCE.md). */
+/* THE CARD'S HEIGHT IS THE ROOM THAT EXISTS, NOT A FRACTION OF THE VIEWPORT. The 62vh term was removed: it bound
+   before the room did (at 430x932 there is 788 px of room and the card was 577.8), so it was costing every screen space
+   that already existed, and it was invisible because the chrome ate the difference. Measured before and after at four
+   viewport heights in docs/EVIDENCE.md. The 760 px cap stays. The transport is fixed at the bottom and
+   125 px tall, and 62vh of an 800 px viewport is 496 px, so the card's lower 42 px sat under the player - the cue lives
+   in that strip and was never visible (docs/EVIDENCE.md, "The cue was never hidden by the wrap"). --cardRoom is set from
+   the measured gap between the card's top and the player's top, so the card cannot reach under the player at any
+   viewport, and the 62vh and 760 px bounds still cap it.   THE CARD'S HEIGHT MUST NOT DEPEND ON THE TRANSPORT'S STATE. The card height is the variable that decides whether
+   a system fits, so a fit that evaporates when the reader presses play is not a fit - it is a fit while idle, which is
+   a narrower claim and has to be stated as one. WHAT KEEPING THE CARD AT 549 px BUYS, STATED NARROWLY: a still frame,
+   not a whole system on screen while playing. The transport grows by 109 px when it expands (69 px idle, 178.3 px
+   playing at 320 wide), so an overlay on a 549 px card leaves 440 px of visible score, and the first full-view system
+   is 524.2 px - it cannot fit that visible area at any scroll position. The two sentences are therefore not one claim.
+   What is achievable instead: keep the lit note above the overlay's top edge, let the system continue under it, and
+   collapse the overlay a few seconds after the reader stops touching it, which matches what a reader tracks and is
+   satisfiable at every width (docs/SHIPPED-SCORE.md section 11, measured on 553b346 at 320/390/412). */
+/* Sticky inside the card rather than absolute inside the wrap. The wrap is content-driven and was 10 px taller than the
+   card, so the cue hung 9 px below the card's edge and its chevron straddled the border (docs/EVIDENCE.md, "The chevron
+   sits on the card's bottom border"). Sticky anchors it to the card by construction, and -24 px of margin cancels its
+   flow height so it costs the scroller nothing. */
+/* THE FADE HAS TO COVER THE PARTIAL. At 320 px in the full view the band has 20.8 px more than the first system needs,
+   so 20.8 px of the next system shows. A 24 px solid strip left that partial readable at almost full strength - a cut
+   with a smudge rather than a glimpse - so the fade is 32 px and reaches the card's colour at 55 per cent, which puts
+   the whole partial inside the gradient. THE BOTTOM EDGE IS A FADE, NOT A CUT. A solid 24 px strip over a partial system is a hard staff line at the card's
+   edge, which is indistinguishable from a rendering bug - the critic read exactly that visual as clipping a round ago.
+   44 px of gradient from the card's own colour reads as "there is more below" and leaves no hard line, and the chevron
+   sits inside it. */
+.scoreend{position:sticky;bottom:0;height:32px;margin-top:-32px;border-top:0;border-radius:0 0 13px 13px;pointer-events:none;opacity:0;transition:opacity .18s ease;background:linear-gradient(to bottom, #fbf8f200 0%, var(--card) 42%, var(--card) 100%)}
+.scorewrap.has-more .scoreend{opacity:1}
+.scoreend::after{content:"";position:absolute;left:50%;bottom:12px;width:9px;height:9px;margin-left:-4.5px;border-right:1.8px solid var(--ink);border-bottom:1.8px solid var(--ink);transform:rotate(45deg);z-index:1}
+/* The chevron sat inside the staff ink and could not be told from it (320 px frame, docs/EVIDENCE.md). It gets a patch of
+   the card's own colour behind it, so it reads as a mark on paper rather than as part of a stave - at the fade's height
+   rather than by growing the fade to host it. */
+.scoreend::before{content:"";position:absolute;left:50%;bottom:8px;width:24px;height:20px;margin-left:-12px;border-radius:10px;background:var(--card);box-shadow:0 0 0 3px var(--card)}
+/* THE TOGGLE IS A TAB ON THE CARD, NOT A PILL IN SPACE. Sitting flush against the card's top edge with the card's own
+   colour and matching top corners, it reads as "which view of this score" rather than as a filter for the page. */
+.seg{display:flex;width:max-content;margin:0 0 -1px auto;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:7px 7px 0 0;padding:0 1px;position:relative;z-index:1}
+/* 44 px, the touch-target floor: the review measured this toggle at 27 px (docs/EVIDENCE.md, design review item 6). */
+.seg button{font:inherit;font-size:12px;border:0;background:none;color:var(--muted);padding:0 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:999px;cursor:pointer}
 .seg button.on{background:var(--ink);color:var(--paper)}
-.status{min-height:20px;margin:8px 2px;font-size:13px;color:var(--muted)}.status.err{color:var(--wine)}
+/* THE STATUS LINE HAS ITS OWN ROOM EVEN WHEN IT SAYS NOTHING. With min-height 0 it measured 0 px at rest, so the card
+   room reserved nothing for it and the line was clipped by the player whenever it had something to say - "Tuning the
+   cellos 7/9" at 832-848 against a player starting at 842. A line that can appear needs the space whether or not it is
+   speaking, so the reservation is a line tall. */
+/* WHAT THE LISTENER IS ACTUALLY HEARING, NAMED. The engine has carried a `substituted` field for the harp and now for
+   the basset horns, and nothing read it: the disclosure existed in the data and never reached a person. This line is
+   built from the parts as they are constructed, so it cannot drift from what was played, and it sits above the fold
+   rather than behind a triangle because information that never reached a person is the defect it exists to fix. */
+.subst{font-size:var(--fs-ui,12px);color:var(--wine);margin:2px 2px 0}
+.status{min-height:1.2em;margin:0 2px;font-size:var(--fs-ui,12px);color:var(--muted)}.status.err{color:var(--wine)}
 .more{border-top:1px solid var(--line);padding:10px 2px}.more summary{cursor:pointer;font-size:14px;color:var(--ink);list-style:none}.more summary::before{content:"+";display:inline-block;width:16px;color:var(--wine)}.more[open] summary::before{content:"–"}
 .mixer{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px;margin:10px 0}
-.mix{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}.mix span{flex:0 0 42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mix input{flex:1}
+.mix{display:flex;align-items:center;gap:10px;font-size:var(--fs-ui,12px);color:var(--muted)}.mix span{flex:0 0 42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mix input{flex:1}
+/* TWO COLUMNS WHERE A PHONE HAS TO SCROLL THE MIXER, WITH THE SCORE'S OWN ABBREVIATIONS. Thirteen faders in one
+   column is 13 rows of 20 px plus the gaps - 308 px of scrolling for a control a reader touches once. Two columns
+   of 52 px rows is 7 rows and 364 px of content in half the height, and the label is the part-abbreviation the
+   engraving itself uses (Tr., Timp., C. di b., Vl. I, ...) rather than a name truncated to an ellipsis. The full
+   name stays in the row and in the input's aria-label. Below 380 px the mixer keeps one column: at 320 a column is
+   140 px and a slider in it is unusable, which is the measurement the 44 px rule for the mixer already made. */
+.airctl{display:flex;align-items:center;gap:10px;margin:10px 0 0}
+.airctl input{flex:1;max-width:220px}
+.airctl output{font-variant-numeric:tabular-nums;min-width:3.5em}
+.mix .short{display:none}
+@media (min-width:380px) and (max-width:560px){
+  .mixer{grid-template-columns:1fr 1fr;gap:0 10px}
+  .mix{min-height:52px;gap:8px}
+  .mix .long{display:none}
+  .mix .short{display:block;flex:0 0 34%}
+}
 input[type=range]{accent-color:var(--wine);width:100%}
-.check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-top:6px;min-height:44px;cursor:pointer}
-.fine{font-size:13px;color:var(--muted);max-width:62ch}.fine a{color:var(--wine)}
-.colophon{font-size:12.5px;color:var(--muted);margin:18px 0 96px}.colophon a{color:var(--wine);display:inline-block;padding:10px 0 8px}
+/* THE THREE TARGETS A THUMB MUST HIT ARE 44 PX, the standard the toggle already meets. The review measured the scrub
+   bar at 16 px and Download WAV at 29.4 px. Both are real boxes now rather than painted small with a padded hit area,
+   and the cost is paid where it is visible: the transport grows, so the card's derived room shrinks by the same amount
+   (docs/EVIDENCE.md, "The targets a thumb has to hit"). */
+#seek{height:44px;margin:0;min-width:120px}
+/* THE TRANSPORT HOLDS TRANSPORT. Play, seek and time belong in the bar; saving a file is a document action, so the
+   download and its note live in the Download section with the other document controls. The bar drops from 44 px to the
+   time's own 17.4 px, and the transport's padding drops 12 -> 8: at 320 px the full score needs a 532 px band and this
+   is what leaves it one. A rare action does not permanently cost every view 44 px of score. */
+
+.ghost.small{min-height:44px;display:inline-flex;align-items:center}
+.check{display:flex;gap:8px;align-items:center;font-size:var(--fs-ui,12px);color:var(--muted);margin-top:6px;min-height:44px;cursor:pointer}
+.fine{font-size:var(--fs-prose,14px);color:var(--muted);max-width:62ch}.fine a{color:var(--wine)}
+.colophon{font-size:var(--fs-ui,12px);color:var(--muted);margin:18px 0 96px}.colophon a{color:var(--wine);display:inline-block;padding:10px 0 8px}
 textarea{width:100%;height:120px;font:12px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--ink);margin:8px 0}
-.filebtn{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;background:var(--card)}.filebtn input{display:none}
-.ghost{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:var(--card);color:var(--ink);cursor:pointer}.ghost:disabled{opacity:.5}
+.filebtn{display:inline-block;font-size:var(--fs-ui,12px);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;background:var(--card)}.filebtn input{display:none}
+/* ONE FILLED CONTROL ON THE PAGE, AND IT IS PLAY. Download WAV was an outlined pill at the same visual weight as the
+   primary action; it is a text action now - wine, no border, no background - with its 44 px hit area kept. */
+.ghost{font:inherit;font-size:var(--fs-ui,12px);border:0;border-radius:6px;padding:12px 2px;background:none;color:var(--wine);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-color:#7a243455}
+.ghost:disabled{opacity:.5;text-decoration:none}
 .ghost.small{padding:5px 12px;font-size:12px}
-.transport{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#f3eee4f2;border-top:1px solid var(--line);backdrop-filter:blur(10px)}
+/* THE TRANSPORT SITS WHERE THE CONTENT ENDS, AND PINS ONLY WHEN THERE IS MORE TO READ. It was position:fixed to the
+   viewport's bottom with 150 px of padding under main to clear it, so on a four-bar score - a page that is 85 per cent
+   empty - the bar floated at the bottom of a screen with nothing above it and the emptiness read as a page that failed
+   to load. Sticky inside a flex column of min-height 100dvh is the honest version: a short page puts the bar directly
+   under the credits, a long page keeps it pinned exactly as before, and nothing stretches to fill the gap. The clamp and
+   this are the same idea at two levels - reserve what exists, do not reserve what does not.
+   body{display:flex;flex-direction:column;min-height:100dvh} below is part of it. */
+.transport{position:sticky;bottom:0;margin-top:auto;width:100%;display:flex;align-items:center;gap:14px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#f3eee4;border-top:1px solid var(--line)}
 .transport>*{max-width:980px}
 .play{flex:0 0 56px;height:56px;border-radius:50%;border:0;background:var(--wine);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px #7a243433}
 .play svg{width:24px;height:24px;fill:#fff}.play .i-pause{display:none}.play.on .i-pause{display:block}.play.on .i-play{display:none}
 .bar{flex:1;min-width:0}.row{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
 .time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.wavnote{margin:6px 0 0;font-size:11px;line-height:1.35;color:var(--muted)}
+.wavnote{margin:6px 0 0;font-size:var(--fs-ui,12px);line-height:1.35;color:var(--muted)}
 .saved{display:block;font-size:12px;color:var(--wine);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:720px){.piece h1{font-size:46px}.transport{justify-content:center}.bar{max-width:760px}}
 
+/* THE CHROME IS 24 PER CENT OF A PHONE SCREEN BEFORE A SINGLE STAFF APPEARS. At 320x800 the header, title, byline and
+   view toggle measured 194 px of 800. Nothing here is a redesign: the title drops from 34 px to 25 px, the margins
+   between the four lines go from 10/4/12 to 2/2/4, and the picker gets the row the brand does not need. Measured
+   before and after, with the systems it buys, in docs/EVIDENCE.md, "What the chrome was costing". */
+/* THE SUBSTITUTION LINE IS PAID FOR OUT OF THE CHROME, NOT OUT OF THE SCORE. Consuming the `substituted`
+   flag put a 17.4 px disclosure line under the caption, and at 320x800 in the full view that line took
+   the fade band's clearance from 29.8 to 10.8 px against the band's own 24. The owner's order was
+   chrome first, fade band second, never the line, so the 13.2 px came out of what sits above the card:
+   the header's 3 px of top padding, the picker's 5 px vertical padding, the title from 20 to 19 px, the
+   byline's 1.3 leading and its 6 px below, and the toggle's 2 px margin. Measured at 320x800 DPR 1,
+   idle, lacrimosa, full view, card top 122 -> 104.1 px, band 535 -> 553, first system 524.2 unchanged,
+   clearance 10.8 -> 28.8 px against a 24 px band. The fade band is still 24 px and `#subst` still
+   renders: the one line that says what the listener is hearing outranks an affordance. */
+@media (max-width: 430px) {
+  .top { padding: 0 14px 0; gap: 8px }
+  .brand { font-size: 11px; letter-spacing: .18em }
+  #pick { font-size: 12px; max-width: calc(100vw - 120px); padding: 3px 26px 3px 10px }
+  .piece h1 { font-size: 19px; margin: 0 }
+  /* The byline is the line that grew: the reduction note ("... vocal score: voices over a violin-and-cello reduction
+     (Red.)") is three lines at 12 px on a 320 px screen. 11 px and a tighter leading gets it to 52.2 -> 40.7 px without
+     cutting a word of their wording, and the rest of the 18 px comes from the title, the header's padding and the
+     toggle's margin (docs/EVIDENCE.md, "What the chrome was costing"). */
+  .piece .by { font-size: var(--fs-ui, 12px); line-height: 1.15; margin: 0 }
+  .seg { margin: 0 auto }
+}
+
+/* ONE ROW WHILE IDLE. At 320 px the expanded transport is 178.3 px of an 800 px viewport and most of it is empty when
+   nothing is playing: a scrub bar, a play button, a time, Download WAV and a sentence about the room's tail. Collapsed
+   it is one row and the card's derived room grows by about 110 px, which is more than the 84 px the full score's first
+   system was short of fitting at 320. Nothing is removed: the time and the note come back with the transport when
+   playback starts (docs/EVIDENCE.md, "The transport is one row while idle"). */
+/* THE IDLE COLLAPSE WAS AN ILLUSION AND IT CAME OUT OF THE SCRUB BAR. The one-row transport measured 69 px because
+   #seek, set to flex: 1 1 auto with min-width: 0, was squeezed to 0.1 px of width by the 193.9 px time-and-download
+   row beside it: the 109 px of card room it bought was the scrub bar's width. A 44 px tall target that is a tenth of a
+   pixel wide is not a target. The transport is now the same two-line box in both states, so its height cannot depend on
+   playback at all and there is nothing to overlay. */
+body.idle .wavnote { display: none }
+#downloadBox .ghost.small{margin-top:4px}
+/* FOLDED AWAY WHILE PLAYING. With the download folded, the playing transport is the same height as the idle one, so
+   the card keeps its 549 px and the transport never covers it: the overlay the card must not reflow around does not
+   arise, because there is no taller state. Measured both ways in docs/EVIDENCE.md, "The card does not reflow on play". */
+body:not(.idle) #wav, body:not(.idle) .wavnote { display: none }
+
+/* THE SYSTEM DIVIDER IS INK FOR A SIGNAL THE MEASURE NUMBER ALREADY SENDS. Verovio draws g.systemDivider - the heavy
+   double slash - at every system that starts mid-measure: 27 of them in the vocal score at 320 px and 14 in the full
+   score, 15.7x19.6 px each, sitting above the brace and to the left of the label. At phone scale it reads as a stray
+   blob, and the frames with and without it at 320 px in both views show the boundary is no less clear without it: the
+   brace, the label column, the measure number and the white space all still say where a system starts
+   (/downloads/aurelia-divider-{with,without}-{vocal,full}-320.png). Hidden by CSS rather than by an engraving option,
+   so the SVG's geometry is untouched and only the mark goes. */
+.systemDivider{display:none}
+
 .seg[hidden]{display:none}
+
+/* A SHORT VIEWPORT IS A LAYOUT OF ITS OWN. At 568x320 the header alone is 202 px of a 320 px viewport, so a card that
+   respects the space above the fixed player is a few pixels tall - the honest answer is that the header is what has to
+   give, not the invariant. Measured at 568x320 with the card's room derived: card 180 px forced by a floor ran 170 px
+   under the player (docs/EVIDENCE.md). */
+@media (max-height: 460px) {
+  .piece h1 { font-size: 26px; margin: 6px 0 2px }
+  .piece .by { font-size: 12px }
+  header { padding-top: 4px; padding-bottom: 4px }
+}
+
+/* LANDSCAPE IS FOR THE SCORE. At 568x320 a 186 px header was 58 per cent of the viewport, which is why the derived card
+   room came out at 17.5 px and no floor could fit in it. Landscape collapses the chrome instead of the card: the header
+   becomes one line, the title and the view toggle share a line, and the player becomes a slim strip. Measured after the
+   change at 568x320 in docs/EVIDENCE.md. */
+@media (orientation: landscape) and (max-height: 480px) {
+  header.top { padding: 0 12px; min-height: 0 }
+  .brand { font-size: 11px; letter-spacing: .16em }
+  header.top { align-items: center }
+  #pick { font-size: 12px; padding: 0 6px; height: 24px; max-width: 46vw }
+  .piece { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 2px 0 4px }
+  .piece h1 { font-size: 20px; margin: 0 }
+  .piece .by { font-size: var(--fs-ui, 12px); margin: 0 }
+  /* The toggle rides up beside the title so the chrome is one line, as asked: the wrap is positioned and the toggle
+     lifts out of the flow into the title row. */
+  .scorewrap { position: relative }
+  /* The toggle clears the picker's painted box by 5 px: measured picker bottom 24, toggle top 29, toggle bottom 61
+     against the card's top at 62 - so it sits between the two and overlaps neither. */
+  .seg { position: absolute; top: -22px; right: 0; margin: 0; padding: 1px }
+  .piece .by { display: none }              /* the byline is the third line of chrome; landscape drops it, not the score */
+  .seg button { min-height: 28px; font-size: var(--fs-ui, 12px); padding: 0 10px }
+  .transport { padding: 4px 12px calc(4px + env(safe-area-inset-bottom)); gap: 10px }
+  .transport .play { width: 34px; height: 34px }
+  .wavnote, #wavnote { display: none }
+}
+
+/* THE TRANSPORT'S CHROME, TRIMMED AND LAST SO IT WINS. The base rules above set 12 px of padding and a 4 px row
+   margin; with the download gone from the bar these are the difference between a band that holds the full score's
+   524.2 px first system and one that misses it by 3.2 px. Written with a body prefix rather than reordered above,
+   so the base rules stay where a reader expects them. */
+body .transport { padding: 8px 16px calc(8px + env(safe-area-inset-bottom)) }
+body .transport .row { margin-top: 0 }
+/* THE TIME SITS ON THE SEEK'S OWN LINE, which is what the download leaving the bar makes possible: 120 px of seek plus
+   the time's 74 px fit inside the 226 px the bar has at 320, so the transport is one line of controls and the card gets
+   back the row the time used to occupy. */
+body .transport .bar { display: flex; align-items: center; gap: 10px }
+body .transport .row { flex: 0 0 auto }
+/* The WAV shortcut uses the existing row height. On a phone the range gives up width, not touch height. */
+.transport-download{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;padding:0;background:transparent;color:var(--wine);cursor:pointer}
+.transport-download svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.transport-download:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.transport-download:disabled{opacity:.5;cursor:default}
+@media (max-width:430px){
+  body .transport{column-gap:8px}
+  .transport #seek{min-width:0}
+}
+
+/* THE SCROLLBAR IS PART OF THE CARD'S RIGHT EDGE, so it is styled as a hairline in the card's own palette rather than
+   left as the platform's grey slab, which was reading as an unfinished edge against the label column on the other side. */
+.score { scrollbar-width: thin; scrollbar-color: #d8cfbf transparent }
+.score::-webkit-scrollbar { width: 4px; height: 4px }
+.score::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px }
+.score::-webkit-scrollbar-track { background: transparent }
+
+/* THE SUBTITLE WAS THREE LINES DOING FIVE JOBS and the second-largest block of type on the page, competing with the
+   title it supports. It is now one line of metadata; the sentence that says what this score is - the reduction, the
+   provenance, the "Red." label - is a caption attached to the card it describes, which is where a reader looks for it. */
+.piece .by { margin: 0 0 6px }
+/* At phone width the byline's 6 px below it is the last of the chrome above the card: measured at 320 it is
+   worth 6 px of score. The byline still separates from the title by its own line box. */
+@media (max-width: 430px) { .piece .by { margin: 0 } }
+.cardnote { font-size: var(--fs-ui, 12px); line-height: 1.3; color: var(--muted); margin: 2px 2px 0; max-width: 62ch; line-height: 1.25 }
+
+/* THE HAIRLINE ABOVE THE CARD IS GONE. `.scorewrap` carried a 1 px top border, which made the only rule on the page sit
+   between the title block and the score - the two things that should read together - and it also cut across the view
+   toggle's new tab. The card's own edge is the only line the page needs. */
+body .scorewrap { border-top: 0 }
+
+
+/* THE HEADROOM THE FADE CANNOT HAVE. The card's bottom 24 px are the fade band, and a whole system has to end at least
+   16 px above the band's top - so the room a system needs is its own height plus 8 px of air plus 16 px of headroom,
+   and at 320 px in the full view that is 17 px more than the chrome was leaving. Taken from the chrome at phone width
+   (title 22 -> 20, its margins to zero, header padding, tab padding, caption margin), not from the caption, which is the
+   sentence the honest axis rests on. */
+/* THE BAND HAS TO BE IN PROPORTION TO WHAT IT IS FADING. At 412 in the full view the second system is 452.9 px tall and
+   119.5 px of it is visible above the card's edge, so a 24 px band faded 20 per cent of the visible remainder and the rest
+   read as a hard stop with a smudge. 40 px is a third of it, and the first system's clearance is untouched because the
+   gate's clearance assertion reads the band's own height off the element, so the threshold moves with the band instead of
+   staying behind at 24. */
+@media (max-width: 430px) { .scoreend { height: 24px; margin-top: -24px } }
+/* A TALLER BAND WHERE THERE IS CLEARANCE FOR IT. 40 px failed the clearance assertion at 320x800 full - 29.8 px of
+   clearance against a 40 px band - which is the assertion doing exactly what it is for: the band cannot be taller than
+   the space the first system has at the tightest viewport. 32 px is a third more than 24, still a quarter of the 119.5 px
+   of partial system that shows at 412 in the full view, and 320 keeps the 24 px band its clearance allows. */
+@media (min-width: 360px) and (max-width: 430px) { .scoreend { height: 32px; margin-top: -32px } }

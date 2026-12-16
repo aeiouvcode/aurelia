@@ -56,8 +56,11 @@ https://aeiouvcode.github.io/aurelia
 ### WAV export
 - "Download WAV" (`#wav`): renders the whole piece offline (parallel slices,
   44.1 kHz stereo 16-bit, peak-normalized to 0.98), then reveals the `#saved`
-  download link. Deterministic to the ear: the same score exports the same take, sample-for-sample within one LSB on
-  0.03% of samples - it is not bit-reproducible, and two exports of an unchanged build differ by that much.
+  download link. Deterministic to the ear: the same score exports the same take, sample-for-sample within one LSB,
+  on a small fraction of samples - it is not bit-reproducible. That fraction is not stable across sessions: two
+  exports of an unchanged build at 44.1 kHz differed on 0.032% of samples on 2026-12-11 and on 0.705% on 2026-12-13,
+  both by exactly one LSB (docs/EVIDENCE.md, "The export path measured"). Measured on the export path; the 22.05 kHz
+  harness renders move 0.152% and are a different path.
 
 ## Diagnostics for bug reports
 

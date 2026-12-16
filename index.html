@@ -7,12 +7,13 @@
 <meta name="description" content="Aurelia reads a written score, engraves it, and performs it with sampled instruments in your browser. Audio downloads as WAV.">
 <meta name="theme-color" content="#f3eee4">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/aurelia.css?v=8">
+<link rel="stylesheet" href="css/aurelia.css?v=68ca49d970">
 <script src="lib/verovio-toolkit-wasm.js" defer></script>
-<script src="js/engine.js?v=8" defer></script>
-<script src="js/app.js?v=8" defer></script>
+<script src="js/anchors.js?v=0983ad987c" defer></script>
+<script src="js/engine.js?v=125545de39" defer></script>
+<script src="js/app.js?v=e47b95eaa8" defer></script>
 </head>
-<body>
+<body class="idle">
 <header class="top">
   <div class="brand">Aurelia</div>
   <select id="pick" aria-label="Choose a score"></select>
@@ -20,15 +21,24 @@
 <main>
   <section class="piece">
     <h1 id="title">Lacrimosa</h1>
-    <p class="by"><span id="by"></span><span class="dot">·</span><span id="note"></span></p>
+    <p class="by"><span id="by"></span></p>
   </section>
   <div class="scorewrap">
     <div class="seg" id="viewSeg" hidden>
       <button data-v="vocal" class="on">Vocal score</button><button data-v="full">Full score</button>
     </div>
-    <div id="score" class="score" aria-label="Engraved score"></div>
+    <div id="score" class="score" aria-label="Engraved score"><div id="scoreend" class="scoreend" aria-hidden="true"></div></div>
   </div>
+  <p id="note" class="cardnote"></p>
   <p id="status" class="status" role="status"></p>
+  <p id="subst" class="subst" hidden></p>
+  <details class="more" id="downloadBox">
+    <summary>Download</summary>
+    <p class="fine">Save the performance as a WAV file.</p>
+    <button id="wav" class="ghost small">Download WAV</button>
+    <a id="saved" class="saved" hidden></a>
+    <p id="wavnote" class="wavnote">The download includes the room's tail, so it runs a few seconds past the piece.</p>
+  </details>
   <details class="more">
     <summary>Mixer</summary>
     <div id="mixer" class="mixer"></div>
@@ -44,11 +54,19 @@ M:3/4
 L:1/4
 K:Edor
 D2 D | A2 A | E3/2 F/ E | D3 | z A c | d2 c | A B G | A3 |]</textarea>
-    <button id="abcGo" class="ghost">Play this ABC</button>
   </details>
   <details class="more">
     <summary>What you are hearing</summary>
-    <p class="fine">The music is read from a written score, never from a MIDI file or a recording. Strings, winds, brass and timpani are real instrument samples from the Versilian VSCO-2 Community Edition, and the piano is from the Versilian Community Sample Library. Both are CC0. The choir is synthesized from glottal pulses and vowel formants, because no clean choir samples are available. It is the weakest part and still sounds artificial. Engraving by Verovio. Full credits are in <a href="NOTICE.txt">NOTICE</a>.</p>
+    <p class="fine" id="provenance"></p>
+    <!-- THE CHOIR AIR SHELF HAS BEEN A BEHAVIOUR WITH NO HANDLE: it is read from window.AURELIA_CHOIR_AIR_TILT at voice
+         construction, so nothing on the page could set it and nothing outside the page could read what it was set to.
+         This is the handle. 0 dB is the shipped sound, which is why the default is 0 and why the export only names the
+         setting when it is not 0. It lives in this section because it is a listening control, not part of the piece. -->
+    <label class="fine airctl">Choir air tilt
+      <input id="airtilt" type="range" min="-30" max="0" step="1" value="0" aria-label="Choir air tilt in dB, 0 is the shipped sound">
+      <output id="airtiltval" for="airtilt">0 dB</output>
+    </label>
+    <p class="fine">The music is read from a written score, never from a MIDI file or a recording. Strings, winds, brass and timpani are real instrument samples from the Versilian VSCO-2 Community Edition, and the piano is from the Versilian Community Sample Library. Both are CC0. The choir is synthesized from glottal pulses and vowel formants, because no clean choir samples are available. It is the weakest part, and it is not a small one: on the Lacrimosa 31.6 per cent of the notes are sung by that model rather than by a recording, and the other 68.4 per cent are recorded instruments. "Still sounds artificial" was the wrong size of claim for a third of the notes. The orchestral parts are an arrangement derived from the printed vocal score, not an orchestral score of the work: the violins come from the right hand, the viola and second violin from the left, the cello and bass from the pedal line, and the winds and trombones double the choir. Engraving by Verovio. Full credits are in <a href="NOTICE.txt">NOTICE</a>.</p>
   </details>
   <p class="colophon">Samples are CC0 from VSCO-2 and the Versilian Community Sample Library; engraving by Verovio. <a href="NOTICE.txt">Credits and licence</a>.</p>
 </main>
@@ -56,10 +74,11 @@ D2 D | A2 A | E3/2 F/ E | D3 | z A c | d2 c | A B G | A3 |]</textarea>
   <button id="play" class="play" aria-label="Play"><svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
   <div class="bar">
     <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
-    <div class="row"><span id="time" class="time">0:00 / 0:00</span><button id="wav" class="ghost small">Download WAV</button></div>
-    <a id="saved" class="saved" hidden></a>
-    <p id="wavnote" class="wavnote">The download includes the room's tail, so it runs a few seconds past the piece.</p>
+    <div class="row"><span id="time" class="time">0:00 / 0:00</span></div>
   </div>
+  <button id="wavTransport" class="transport-download" type="button" aria-label="Download WAV" title="Download WAV">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
+  </button>
 </footer>
 </body>
 </html>

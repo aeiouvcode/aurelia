@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { integratedLufs } from '../tools/measure/lufs.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(here, '..', 'js', 'engine.js'), 'utf8');
@@ -27,12 +28,14 @@ function extract(name) {
   }
   return src.slice(start, i + 1);
 }
-const consts = src.match(/const EXPORT_RMS_DB = [^;]+;/)[0] + '\n' + src.match(/const SINC_PHASES = [^;]+;/)[0] + '\nlet lastExport = null;';
-const factory = new Function(`${consts}\n${extract('truePeakEnv')}\n${extract('sincTruePeak')}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_TP_DB, get lastExport() { return lastExport; }};`);
+const consts = src.match(/const EXPORT_RMS_DB = [^;]+;/)[0] + '\n' + src.match(/const EXPORT_LUFS = [^;]+;/)[0] + '\n' + src.match(/const SINC_PHASES = [^;]+;/)[0] + '\nlet lastExport = null;';
+const factory = new Function(`${consts}\n${extract('kWeights')}\n${extract('integratedLoudness')}\n${extract('truePeakEnv')}\n${extract('sincTruePeak')}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_LUFS, EXPORT_TP_DB, get lastExport() { return lastExport; }};`);
 const eng = factory();
-const {exportGains, EXPORT_RMS_DB, EXPORT_TP_DB} = eng;
+const {exportGains, EXPORT_RMS_DB, EXPORT_LUFS, EXPORT_TP_DB} = eng;
 
 const SR = 44100, SECS = 20, N = SR * SECS;
+// The delivered loudness, measured by the independent BS.1770 meter rather than the engine's own.
+const lufsOf = (chans, g) => integratedLufs({ rate: SR, channels: chans.map(c => { const o = new Float64Array(c.length); for (let i = 0; i < c.length; i++) o[i] = c[i] * g[i]; return o; }) });
 const chans = (fn) => [Float32Array.from({length: N}, (_, i) => fn(i, 0)), Float32Array.from({length: N}, (_, i) => fn(i, 1))];
 const rms = (cs, g) => {
   let s = 0, n = 0;
@@ -51,7 +54,9 @@ const check = (name, ok, detail) => { cases.push({name, ok, detail}); };
   const cs = chans(tune(220, false));
   const g = exportGains(cs, N, 2, SR);
   const r = db(rms(cs, g));
-  check('steady take hits the loudness anchor', Math.abs(r - EXPORT_RMS_DB) < 0.2, `${r.toFixed(2)} dBFS vs ${EXPORT_RMS_DB}`);
+  // The anchor is integrated loudness to BS.1770 at EXPORT_LUFS, measured by the independent meter.
+  const lufs = lufsOf(cs, g);
+  check('steady take hits the loudness anchor', Math.abs(lufs - EXPORT_LUFS) < 0.2, `${lufs.toFixed(2)} LUFS vs ${EXPORT_LUFS}`);
   check('steady take stays under the ceiling', db(peak(cs, g)) <= eng.lastExport.ceilDb + 0.01, `${db(peak(cs, g)).toFixed(2)} dBFS`);
 }
 
@@ -61,7 +66,8 @@ const check = (name, ok, detail) => { cases.push({name, ok, detail}); };
   cs[0][SR * 5] = 1.30; cs[1][SR * 5] = 1.30;   // a transient that would have driven peak normalisation
   const g = exportGains(cs, N, 2, SR);
   const r = db(rms(cs, g)), p = db(peak(cs, g));
-  check('timbre change keeps the delivered loudness', Math.abs(r - EXPORT_RMS_DB) < 0.6, `${r.toFixed(2)} dBFS vs ${EXPORT_RMS_DB}`);
+  const lufsT = lufsOf(cs, g);
+  check('timbre change keeps the delivered loudness', Math.abs(lufsT - EXPORT_LUFS) < 0.6, `${lufsT.toFixed(2)} LUFS vs ${EXPORT_LUFS}`);
   check('transient is held under the ceiling', p <= eng.lastExport.ceilDb + 0.01, `${p.toFixed(2)} dBFS`);
   const oldGain = 0.98 / Math.max(...cs.map(c => c.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
   const oldDb = db(rms(cs, new Float32Array(N).fill(oldGain)));
@@ -97,7 +103,8 @@ for (const target of [6, 9, 12, 14, 16]) {
   const crest = db(pk / Math.sqrt(ss / np));
   const g = exportGains(cs, N, 2, SR);
   const r = db(rms(cs, g)), p = db(peak(cs, g));
-  check(`crest ${crest.toFixed(1)} dB: delivered loudness holds`, Math.abs(r - EXPORT_RMS_DB) <= 0.5, `${r.toFixed(2)} dBFS vs ${EXPORT_RMS_DB}`);
+  const lufsC = lufsOf(cs, g);
+  check(`crest ${crest.toFixed(1)} dB: delivered loudness holds`, Math.abs(lufsC - EXPORT_LUFS) <= 0.5, `${lufsC.toFixed(2)} LUFS vs ${EXPORT_LUFS}`);
   check(`crest ${crest.toFixed(1)} dB: peak under the ceiling`, p <= eng.lastExport.ceilDb + 0.01, `${p.toFixed(2)} dBFS`);
 }
 

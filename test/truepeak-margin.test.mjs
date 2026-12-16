@@ -21,8 +21,8 @@ function extract(name) {
   for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) break; }
   return src.slice(start, i + 1);
 }
-const consts = src.match(/const EXPORT_RMS_DB[^;]*;/)[0] + '\n' + src.match(/const SINC_PHASES[^;]*;/)[0] + '\nlet lastExport = null;';
-const eng = new Function(`${consts}\n${extract('truePeakEnv')}\n${extract('sincTruePeak')}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_TP_DB, get lastExport() { return lastExport; }};`)();
+const consts = src.match(/const EXPORT_RMS_DB[^;]*;/)[0] + '\n' + src.match(/const EXPORT_LUFS[^;]*;/)[0] + '\n' + src.match(/const SINC_PHASES[^;]*;/)[0] + '\nlet lastExport = null;';
+const eng = new Function(`${consts}\n${extract('kWeights')}\n${extract('integratedLoudness')}\n${extract('truePeakEnv')}\n${extract('sincTruePeak')}\n${extract('limitFor')}\n${extract('exportGains')}\nreturn {exportGains, EXPORT_RMS_DB, EXPORT_TP_DB, get lastExport() { return lastExport; }};`)();
 const {exportGains, EXPORT_TP_DB} = eng;
 
 // ---- independent detector: Blackman window, 64 taps, 32 phases ----
