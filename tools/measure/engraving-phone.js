@@ -100,7 +100,7 @@ const TRACK = `(() => {
   process.on('exit', kill); process.on('SIGTERM', () => { kill(); process.exit(1); });
   await sleep(6000);
   const page = await cdp.connect({ port: PORT, callTimeoutMs: 120000 });
-  await page.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: DPR, mobile: true });
+  await page.setViewport({ width: W, height: H, deviceScaleFactor: DPR, mobile: true });
   const BASE = arg('base', 'http://127.0.0.1:8000/');
   await page.open(BASE + '?score=lacrimosa&v=' + Date.now(), 12000);
   for (let i = 0; i < 40; i++) {
