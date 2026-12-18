@@ -3,13 +3,13 @@
      accidental rather than composed. A size that exists for one element is an exception, not a step: every explanatory
      sentence is 14 px, every piece of UI and metadata is 12 px, the title has one responsive scale (22 / 25 / 34 / 46
      at the breakpoints), and the wordmark keeps its own 11 px because it is a logotype, not type. */
-  --fs-prose: 14px; --fs-ui: 12px;
+  --fs-prose: 14px; --fs-ui: 13px;
   --paper:#f3eee4;--card:#fbf8f2;--ink:#221e1a;--muted:#433f38;--line:#ddd4c4;--wine:#7a2434;--wine-soft:#7a243414}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 6px;max-width:980px;margin:auto}
 .brand{font:600 13px/1 ui-serif,Georgia,serif;letter-spacing:.24em;text-transform:uppercase;color:var(--wine)}
-select{font:inherit;font-size:12px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:999px;padding:4px 24px 4px 8px;max-width:56vw;min-width:0;flex:0 1 auto;text-overflow:ellipsis;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+select{font:inherit;font-size:13px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:999px;padding:4px 24px 4px 8px;max-width:56vw;min-width:0;flex:0 1 auto;text-overflow:ellipsis;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}
 /* THE TRANSPORT IS AT THE VIEWPORT'S BOTTOM IN BOTH STATES, AND THE CONTENT NEVER GOES UNDER IT. It was position:fixed
    with 150 px of padding under main; sticky at the content's end put a bar mid-page with paper below it, which reads as a
    broken layout. This is one position in both states: body is a flex column at least a viewport tall, the transport is
@@ -85,7 +85,7 @@ main{max-width:980px;margin:0 auto;padding:0 16px calc(var(--barH, 73px) + 14px)
    colour and matching top corners, it reads as "which view of this score" rather than as a filter for the page. */
 .seg{display:flex;width:max-content;margin:0 0 -1px auto;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:7px 7px 0 0;padding:0 1px;position:relative;z-index:1}
 /* 44 px, the touch-target floor: the review measured this toggle at 27 px (docs/EVIDENCE.md, design review item 6). */
-.seg button{font:inherit;font-size:12px;border:0;background:none;color:var(--muted);padding:0 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:999px;cursor:pointer}
+.seg button{font:inherit;font-size:13px;border:0;background:none;color:var(--muted);padding:0 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:999px;cursor:pointer}
 .seg button.on{background:var(--ink);color:var(--paper)}
 /* THE STATUS LINE HAS ITS OWN ROOM EVEN WHEN IT SAYS NOTHING. With min-height 0 it measured 0 px at rest, so the card
    room reserved nothing for it and the line was clipped by the player whenever it had something to say - "Tuning the
@@ -131,13 +131,13 @@ input[type=range]{accent-color:var(--wine);width:100%}
 .check{display:flex;gap:8px;align-items:center;font-size:var(--fs-ui,12px);color:var(--muted);margin-top:6px;min-height:44px;cursor:pointer}
 .fine{font-size:var(--fs-prose,14px);color:var(--muted);max-width:62ch}.fine a{color:var(--wine)}
 .colophon{font-size:var(--fs-ui,12px);color:var(--muted);margin:18px 0 96px}.colophon a{color:var(--wine);display:inline-block;padding:10px 0 8px}
-textarea{width:100%;height:120px;font:12px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--ink);margin:8px 0}
+textarea{width:100%;height:120px;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--ink);margin:8px 0}
 .filebtn{display:inline-block;font-size:var(--fs-ui,12px);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;background:var(--card)}.filebtn input{display:none}
 /* ONE FILLED CONTROL ON THE PAGE, AND IT IS PLAY. Download WAV was an outlined pill at the same visual weight as the
    primary action; it is a text action now - wine, no border, no background - with its 44 px hit area kept. */
 .ghost{font:inherit;font-size:var(--fs-ui,12px);border:0;border-radius:6px;padding:12px 2px;background:none;color:var(--wine);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-color:#7a243455}
 .ghost:disabled{opacity:.5;text-decoration:none}
-.ghost.small{padding:5px 12px;font-size:12px}
+.ghost.small{padding:5px 12px;font-size:13px}
 /* THE TRANSPORT SITS WHERE THE CONTENT ENDS, AND PINS ONLY WHEN THERE IS MORE TO READ. It was position:fixed to the
    viewport's bottom with 150 px of padding under main to clear it, so on a four-bar score - a page that is 85 per cent
    empty - the bar floated at the bottom of a screen with nothing above it and the emptiness read as a page that failed
@@ -150,9 +150,9 @@ textarea{width:100%;height:120px;font:12px/1.5 ui-monospace,Menlo,monospace;back
 .play{flex:0 0 56px;height:56px;border-radius:50%;border:0;background:var(--wine);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px #7a243433}
 .play svg{width:24px;height:24px;fill:#fff}.play .i-pause{display:none}.play.on .i-pause{display:block}.play.on .i-play{display:none}
 .bar{flex:1;min-width:0}.row{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
-.time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .wavnote{margin:6px 0 0;font-size:var(--fs-ui,12px);line-height:1.35;color:var(--muted)}
-.saved{display:block;font-size:12px;color:var(--wine);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saved{display:block;font-size:13px;color:var(--wine);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:720px){.piece h1{font-size:46px}.transport{justify-content:center}.bar{max-width:760px}}
 
 /* THE CHROME IS 24 PER CENT OF A PHONE SCREEN BEFORE A SINGLE STAFF APPEARS. At 320x800 the header, title, byline and
@@ -170,7 +170,7 @@ textarea{width:100%;height:120px;font:12px/1.5 ui-monospace,Menlo,monospace;back
    renders: the one line that says what the listener is hearing outranks an affordance. */
 @media (max-width: 430px) {
   .top { padding: 0 14px 0; gap: 8px }
-  .brand { font-size: 11px; letter-spacing: .18em }
+  .brand { font-size: 13px; letter-spacing: .18em }
   #pick { font-size: 12px; max-width: calc(100vw - 120px); padding: 3px 26px 3px 10px }
   .piece h1 { font-size: 19px; margin: 0 }
   /* The byline is the line that grew: the reduction note ("... vocal score: voices over a violin-and-cello reduction
@@ -225,7 +225,7 @@ body:not(.idle) #wav, body:not(.idle) .wavnote { display: none }
    change at 568x320 in docs/EVIDENCE.md. */
 @media (orientation: landscape) and (max-height: 480px) {
   header.top { padding: 0 12px; min-height: 0 }
-  .brand { font-size: 11px; letter-spacing: .16em }
+  .brand { font-size: 13px; letter-spacing: .16em }
   header.top { align-items: center }
   #pick { font-size: 12px; padding: 0 6px; height: 24px; max-width: 46vw }
   .piece { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 2px 0 4px }
