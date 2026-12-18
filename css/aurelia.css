@@ -4,7 +4,7 @@
      sentence is 14 px, every piece of UI and metadata is 12 px, the title has one responsive scale (22 / 25 / 34 / 46
      at the breakpoints), and the wordmark keeps its own 11 px because it is a logotype, not type. */
   --fs-prose: 14px; --fs-ui: 12px;
-  --paper:#f3eee4;--card:#fbf8f2;--ink:#221e1a;--muted:#726a5f;--line:#ddd4c4;--wine:#7a2434;--wine-soft:#7a243414}
+  --paper:#f3eee4;--card:#fbf8f2;--ink:#221e1a;--muted:#433f38;--line:#ddd4c4;--wine:#7a2434;--wine-soft:#7a243414}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 6px;max-width:980px;margin:auto}
