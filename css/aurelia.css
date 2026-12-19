@@ -303,3 +303,6 @@ body .scorewrap { border-top: 0 }
    the space the first system has at the tightest viewport. 32 px is a third more than 24, still a quarter of the 119.5 px
    of partial system that shows at 412 in the full view, and 320 keeps the 24 px band its clearance allows. */
 @media (min-width: 360px) and (max-width: 430px) { .scoreend { height: 32px; margin-top: -32px } }
+
+/* keyboard focus: the UA ring is invisible on the ink and wine controls */
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
